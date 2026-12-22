@@ -139,9 +139,9 @@ export function buildSession (S, { terms = [], minutes = 40, seed = 1, now = Dat
     const name = e.n || ''
     if (!custom && (!OK_CAT.has(e.cat) || NOT_A_LIFT.test(name) || /female/i.test(name))) continue
     if (!custom && !n && !hasBall && NEEDS_BALL.test(name)) continue
-    // Dips need bars, which no profile can tick yet (the pull-up bar's tower usually has them):
-    // without one, only the bench, chair and floor kinds. Your own logged dips always stay.
-    if (!custom && !n && profile && !eq.includes('pull-up bar') && /\bdips?\b/i.test(name) && !/bench|chair|floor/i.test(name)) continue
+    // Dips need bars (lib/equipment.js "dip bars"; the pull-up bar's tower usually has them):
+    // without either, only the bench, chair and floor kinds. Your own logged dips always stay.
+    if (!custom && !n && profile && !eq.includes('pull-up bar') && !eq.includes('dip bars') && /\bdips?\b/i.test(name) && !/bench|chair|floor/i.test(name)) continue
     const w = musclesOf(e)
     const main = fresh.filter(m => w[m] >= 1)
     if (!main.length) continue

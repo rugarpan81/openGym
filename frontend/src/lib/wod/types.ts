@@ -1,0 +1,118 @@
+// The shapes behind openGym WOD (lib/wod/): what an athlete says about themselves, the kit they
+// have, and the cycle the engine writes from both. Everything lives under one key of the profile,
+// S.wod, so an app that does not know it keeps it untouched and nothing of openGym's own changes.
+import type { ISODate, State } from '../../types/model.ts'
+
+export type Goal = 'general' | 'strength' | 'endurance' | 'gymnastics'
+export type Level = 'beginner' | 'scaled' | 'rx'
+export type SkillStatus = 'ok' | 'learning' | 'no'
+export type Zone = 'shoulder' | 'wrist' | 'back' | 'hip' | 'knee' | 'ankle'
+export type KitKey = 'barbell' | 'rack' | 'bench' | 'dumbbell' | 'kettlebell' | 'pullup' | 'rings' | 'dips' | 'box'
+  | 'jumprope' | 'climbrope' | 'wallball' | 'rower' | 'airbike' | 'skierg' | 'sandbag' | 'band' | 'wall' | 'run'
+export type Skill = 'pullup' | 't2b' | 'du' | 'hspu' | 'dip' | 'ringdip' | 'mu' | 'ropeclimb' | 'pistol' | 'ohs' | 'clean' | 'snatch' | 'boxjump'
+/** A lift a %1RM is read off. */
+export type Lift = 'backsquat' | 'frontsquat' | 'deadlift' | 'press' | 'pushpress' | 'bench' | 'clean' | 'snatch'
+
+/** What is there to train with. Weights are in `u`; an empty list with the kit ticked is "some, unknown". */
+export interface Kit {
+  items: KitKey[]
+  u: 'kg' | 'lb'
+  db?: number[]
+  kb?: number[]
+  /** The empty bar, and the most that can go on it (bar included). */
+  bar?: number
+  barMax?: number
+}
+export interface NamedKit { id: string; name: string; kit: Kit }
+
+export interface Mark { w: number; u: 'kg' | 'lb'; d: ISODate }
+export interface Athlete {
+  level: Level
+  skills: Partial<Record<Skill, SkillStatus>>
+  /** Movements never programmed, by key (moves.ts). */
+  avoid: string[]
+  zones: Zone[]
+  marks: Partial<Record<Lift, Mark>>
+}
+export interface Prefs {
+  /** The strength of the day cannot be done with today's kit. */
+  noLift: 'offer' | 'adapt' | 'ask'
+  /** The most weeks in a row without a light one, 3 to 8. */
+  maxHard: number
+  /** Days without training before a softer return, 7 to 21, and how much softer, 10 to 30 %. */
+  backDays: number
+  backEase: number
+  /** Ask what kit there is when a session starts. */
+  askKit: boolean
+}
+
+export type SessionType = 'strength' | 'gym' | 'oly' | 'engine' | 'mixed'
+export type Domain = 'short' | 'medium' | 'long'
+export type WodMode = 'amrap' | 'fortime' | 'emom' | 'intervals'
+/** One movement with its amount: reps, metres or seconds, as the movement counts. */
+export interface Dose { k: string; n: number }
+export interface Strength { k: string; sets: number; reps: number; /** % of the 1RM */ pct: number; rpe: number; last?: boolean }
+export interface SkillBlock { sk: Skill | null; sets: number; moves: Dose[] }
+export interface Wod { mode: WodMode; dom: Domain; moves: Dose[]; min: number; rounds?: number; cap?: number; every?: number; count?: number; work?: number; rest?: number; scheme?: number[] }
+export interface Session {
+  type: SessionType
+  warm: string[]
+  strength?: Strength
+  skill?: SkillBlock
+  wod: Wod
+  cool: string[]
+  deload?: boolean
+  /** How often "Change WOD" was used: the same count always gives the same WOD. */
+  roll?: number
+  /** The kit this session was adapted to, and what it was before. */
+  kit?: Kit
+  base?: Omit<Session, 'base' | 'kit'>
+  swaps?: { from: string; to: string }[]
+}
+export interface Setup {
+  goal: Goal
+  weeks: number
+  days: number
+  minutes: number
+  athlete: Athlete
+  kit: Kit
+  prefs: Prefs
+  seed: number
+}
+export type SlotState = { st: 'done' | 'skip' | 'miss'; d: ISODate; wid?: string | number }
+export interface LogRow { d: ISODate; w: number; s?: number; k: 'kit' | 'wod' | 'move' | 'ease' | 'deload' | 'skip' | 'miss' | 'replan' | 'order'; t?: string }
+export interface Cycle {
+  id: string
+  /** The engine's rules this cycle was written with (RULES). */
+  v: number
+  goal: Goal
+  weeks: number
+  days: number
+  minutes: number
+  seed: number
+  startedOn: ISODate
+  /** The running week, 0-based, and the calendar week it is trained in. */
+  w: number
+  weekOf: ISODate
+  since: number
+  plan: Session[][]
+  state: Record<string, SlotState>
+  /** The order of the running week's sessions. */
+  order: number[]
+  /** A softer week after a break: percent taken off. */
+  ease?: number
+  log: LogRow[]
+  saved: unknown
+  endedOn?: ISODate
+}
+export interface PastCycle { id: string; goal: Goal; weeks: number; days: number; startedOn: ISODate; endedOn: ISODate; done: number; total: number }
+export interface WodState {
+  kit: Kit
+  kits: NamedKit[]
+  prefs: Prefs
+  athlete: Athlete
+  last?: { goal: Goal; weeks: number; days: number; minutes: number }
+  cycle: Cycle | null
+  past: PastCycle[]
+}
+export type WodDoc = State & { wod?: Partial<WodState> | null; body?: string; lang?: string }

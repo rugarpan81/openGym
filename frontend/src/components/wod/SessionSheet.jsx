@@ -1,0 +1,157 @@
+// One session of the running cycle, before it starts: what it holds with today's weights, what kit
+// there is today, another WOD, another movement, or leaving it out. Start opens openGym's own
+// workout screen on the routine behind it (lib/wod/routine.ts).
+import { useStore } from '../../store/useStore.js'
+import { useUI } from '../../store/useUI.js'
+import { t } from '../../lib/i18n.js'
+import { fmtNum } from '../../lib/format.ts'
+import { menuSheet, confirmSheet, startFlow } from '../../sheets.jsx'
+import Icon from '../Icon.jsx'
+import { Button } from '../ui.jsx'
+import { wodOf, routineIdOf, slotKey, setTodayKit, changeWod, changeMove, skipSession, putFirst, liftElsewhere } from '../../lib/wod/cycle.ts'
+import { sessionMin, substitutes } from '../../lib/wod/engine.ts'
+import { MOVE, LIFT, lvl } from '../../lib/wod/moves.ts'
+import { loadCtx, strengthLoad } from '../../lib/wod/load.ts'
+import { realDose, softWod } from '../../lib/wod/routine.ts'
+import { moveName, liftName, anyName, drillName, typeName, wodTitle, sessionTitle, doseText, skillName, kitName } from '../../lib/wod/names.ts'
+import { fmtClock } from '../../lib/circuit-copy.js'
+import { kitTodaySheet } from './KitEditor.jsx'
+import './wod.css'
+
+const S0 = () => useStore.getState().S
+const update = f => useStore.getState().update(f)
+const kg = (S, w) => `${fmtNum(w)} ${S.unit || 'kg'}`
+
+// Done with a single dumbbell: everything else on dumbbells takes a pair.
+const ONE_BELL = new Set(['dbsnatch', 'gobletdb', 'swingdb'])
+/** What a weight means beside a movement: a pair of bells says the weight of one. */
+const loadText = (S, k, w) => {
+  const l = MOVE[k]?.load
+  if (!l || !(w > 0)) return ''
+  return l.on === 'db' && !ONE_BELL.has(k) ? t('{0} each', kg(S, w)) : kg(S, w)
+}
+
+/** The WOD as the whiteboard has it. `onSwap(i)` puts a swap button on every movement. */
+export function Whiteboard({ S, session, ctx, onSwap }) {
+  const w = ctx.ease > 0 ? softWod(session.wod, ctx.ease) : session.wod
+  const fixed = !!w.scheme || w.mode === 'intervals'
+  const sub = w.mode === 'fortime' ? t('As fast as you can. Time cap {0}', fmtClock(w.cap))
+    : w.mode === 'amrap' ? t('As many rounds as you can')
+    : w.mode === 'emom' ? (w.moves.length > 1 ? t('A new movement every minute, in turn') : t('Every minute on the minute'))
+    : t('{0} s work, {1} s rest, in turn, {2} rounds', w.work, w.rest, w.rounds)
+  return <div className="wod-board">
+    <h4>{wodTitle(w)}</h4>
+    <p className="sub">{sub}</p>
+    {w.moves.map((d, i) => {
+      const r = realDose(ctx, d, fixed)
+      const load = loadText(S, d.k, r.w)
+      const n = w.mode === 'intervals' ? '' : w.scheme && MOVE[d.k].u === 'reps' ? w.scheme.join('-') : doseText({ k: d.k, n: r.n })
+      return <div className="wod-line" key={d.k + i} style={n && n.length <= 7 ? undefined : { gridTemplateColumns: '1fr auto' }}>
+        {n && n.length <= 7 && <span className="wod-n">{n}</span>}
+        <span>{moveName(d.k)}{load && <span className="wod-w">{load}{r.guess ? ' · ' + t('to start with') : ''}</span>}</span>
+        {onSwap ? <button type="button" className="iconbtn" aria-label={t('Change {0}', moveName(d.k))} onClick={() => onSwap(i)}><Icon name="swap" /></button> : <span />}
+      </div>
+    })}
+  </div>
+}
+
+export const strengthText = (S, session, ctx) => {
+  const st = strengthLoad(ctx, session.strength)
+  return `${liftName(session.strength.k)}: ${st.sets} × ${st.reps}${st.w > 0 ? ' · ' + kg(S, st.w) : ''}${st.how === 'pct' ? ` (${st.pct}%)` : ` · RPE ${st.how === 'start' ? Math.min(7, session.strength.rpe) : session.strength.rpe}`}`
+}
+
+/** Today's kit for session `i`: asked, checked against the strength of the day, applied. */
+function askKit(i, open) {
+  const w = wodOf(S0())
+  const cur = w.cycle.plan[w.cycle.w][i]
+  kitTodaySheet(cur.kit || w.kit, kit => {
+    const st = S0()
+    const same = JSON.stringify(kit) === JSON.stringify(wodOf(st).kit)
+    const apply = at => {
+      update(s => { if (at !== i) putFirst(s, at); setTodayKit(s, at, same ? null : kit) })
+      if (at !== i) open(at)
+    }
+    const e = liftElsewhere(st, i, kit)
+    const pref = w.prefs.noLift
+    if (e.fits || pref === 'adapt' || (pref === 'offer' && !e.others.length)) { apply(i); return }
+    const lift = liftName((cur.base || cur).strength.k)
+    menuSheet({
+      title: t('{0} needs kit you don’t have today', lift),
+      subtitle: e.others.length ? t('Another session of this week works with what you have. The order changes, nothing is lost.') : t('No other session of this week has a lift you can do today.'),
+      items: [
+        ...e.others.slice(0, 3).map(j => ({ icon: 'swap', label: sessionTitle(w.cycle.plan[w.cycle.w][j]), sub: t('Do this one today'), onClick: () => apply(j) })),
+        { icon: 'dumbbell', label: t('Adapt this session'), sub: t('A similar lift with what you have'), onClick: () => apply(i) },
+      ],
+    })
+  })
+}
+
+function swapSheet(i, at) {
+  const st = S0()
+  const w = wodOf(st)
+  const c = w.cycle
+  const s = c.plan[c.w][i]
+  const kit = s.kit || w.kit
+  const d = s.wod.moves[at]
+  const taken = [...s.wod.moves, ...(s.skill?.moves || [])].map(x => x.k)
+  const liftId = s.strength ? LIFT[s.strength.k].id : null
+  const list = substitutes(d.k, w.athlete, kit, taken, { sch: !!s.wod.scheme }).filter(m => m.id !== liftId).slice(0, 8)
+  if (!list.length) { useUI.getState().toast(t('Nothing else fits your kit and your limits.')); return }
+  menuSheet({
+    title: t('Instead of {0}', moveName(d.k)), subtitle: t('The closest first. The reps adjust to about the same work.'),
+    items: list.map(m => ({ icon: 'swap', label: moveName(m.k), sub: m.need.length ? m.need.map(kitName).join(', ') : t('No kit'), onClick: () => update(x => { changeMove(x, i, at, m.k) }) })),
+  })
+}
+
+function SessionSheet({ i: first, close, open }) {
+  const S = useStore(s => s.S)
+  const w = wodOf(S)
+  const c = w.cycle
+  const session = c?.plan[c.w]?.[first]
+  if (!session) return <div className="empty">{t('This session is over.')}</div>
+  const kit = session.kit || w.kit
+  const ctx = loadCtx(S, w.athlete, kit, c.ease || 0)
+  const state = c.state[slotKey(c.w, first)]
+  const at = c.order.indexOf(first)
+  const level = lvl(w.athlete.level)
+  const min = Math.round(sessionMin(session, c.minutes, level))
+  const start = () => { close(); startFlow([routineIdOf(c, c.w, first)]) }
+  const skip = () => confirmSheet({
+    title: t('Leave this session out?'), message: t('It is not made up for later. The cycle goes on with the next one.'), confirmText: t('Leave it out'), danger: true,
+    onConfirm: () => { close(); update(s => { skipSession(s, first) }) },
+  })
+  return <>
+    <h3 style={{ marginBottom: 2 }}>{typeName(session.type)}</h3>
+    <p className="small muted" style={{ margin: '0 0 12px' }}>{[t('Week {0}, day {1}', c.w + 1, at + 1), t('about {0} min', min), session.deload ? t('light') : ''].filter(Boolean).join(' · ')}</p>
+    {(c.ease || 0) > 0 && !state && <p className="wod-note"><Icon name="info" /><span>{t('Softer week after your break: {0}% less load and volume.', c.ease)}</span></p>}
+    {!state && <div className="sect-b" style={{ marginBottom: 12 }}>
+      <button type="button" className="lrow tap" onClick={() => askKit(first, j => { close(); open(j) })}>
+        <span className="lrow-i"><Icon name="dumbbell" /></span>
+        <span className="lrow-m"><span className="lrow-t">{session.kit ? t('With what you have today') : t('I have something else today')}</span>
+          <span className="lrow-s">{kit.items.length ? kit.items.map(kitName).join(', ') : t('Nothing, just me')}</span></span>
+        <Icon name="chevronRight" className="lrow-c" />
+      </button>
+    </div>}
+    {session.kit && session.swaps?.length > 0 && <p className="wod-note"><Icon name="swap" /><span>{session.swaps.map(x => `${anyName(x.from)} → ${anyName(x.to)}`).join(' · ')}</span></p>}
+    <Whiteboard S={S} session={session} ctx={ctx} onSwap={state ? null : k => swapSheet(first, k)} />
+    <div className="sect-b">
+      <div className="wod-blk"><b>{t('Warm-up')}</b><span>{session.warm.map(drillName).join(', ')}</span></div>
+      {session.strength && <div className="wod-blk"><b>{t('Strength')}</b><span>{strengthText(S, session, ctx)}</span></div>}
+      {session.skill && <div className="wod-blk"><b>{session.skill.sk ? t('Technique') : t('Accessory')}</b><span>{session.skill.sk && skillName(session.skill.sk) + '. '}
+        {session.skill.sets} × {session.skill.moves.map(d => { const r = realDose(ctx, d, false); return `${doseText({ k: d.k, n: r.n })} ${moveName(d.k)}${r.w > 0 ? ` (${kg(S, r.w)})` : ''}` }).join(' + ')}</span></div>}
+      <div className="wod-blk"><b>{t('Cool-down')}</b><span>{session.cool.map(drillName).join(', ') || t('Easy walk and breathe')}</span></div>
+    </div>
+    {!state ? <div className="wod-acts">
+      <Button variant="primary" icon="play" disabled={!!S.active} onClick={start}>{t('Start session')}</Button>
+      {S.active && <p className="small muted" style={{ textAlign: 'center' }}>{t('Finish the current workout first.')}</p>}
+      <div className="wod-duo">
+        <Button variant="tinted" icon="repeat" onClick={() => { let ok = false; update(s => { ok = changeWod(s, first) }); if (!ok) useUI.getState().toast(t('Nothing else fits your kit and your limits.')) }}>{t('Change WOD')}</Button>
+        <Button variant="tinted" icon="skipForward" onClick={skip}>{t('Leave out')}</Button>
+      </div>
+      {session.kit && <Button variant="ghost" className="dim" onClick={() => update(s => { setTodayKit(s, first, null) })}>{t('Back to the planned session')}</Button>}
+    </div> : <div className="wod-acts"><p className="small muted" style={{ textAlign: 'center' }}>{state.st === 'done' ? t('Done. Nice work.') : t('Left out.')}</p></div>}
+  </>
+}
+export const wodSessionSheet = i => {
+  useUI.getState().openSheet(close => <SessionSheet i={i} close={close} open={wodSessionSheet} />)
+}

@@ -14,6 +14,7 @@ export function fmtClock(sec) {
 export const MODE_NAME = {
   circuit: 'Circuit',
   amrap: 'AMRAP',
+  fortime: 'For Time',
   emom: 'EMOM',
   intervals: 'Intervals',
 }
@@ -25,6 +26,7 @@ export function circuitLine(cfg) {
   const name = modeName(cfg)
   if (cfg.mode === 'circuit') return `${name} · ${tn('{0} round', '{0} rounds', cfg.rounds)}`
   if (cfg.mode === 'amrap') return `${name} · ${t('{0} on the clock', fmtClock(cfg.cap))}`
+  if (cfg.mode === 'fortime') return `${name} · ${cfg.scheme ? cfg.scheme.join('-') : tn('{0} round', '{0} rounds', cfg.rounds)} · ${t('cap {0}', fmtClock(cfg.cap))}`
   if (cfg.mode === 'emom') return `${name} · ${t('every {0}, {1} times', fmtClock(cfg.every), cfg.count)}`
   if (cfg.program === 'runwalk') return `${name} · ${t('Level {0} of {1}', cfg.level, RUNWALK.length)}`
   return `${name} · ${t('{0} on, {1} off', fmtClock(cfg.work), fmtClock(cfg.rest))} × ${cfg.rounds}`
@@ -35,6 +37,7 @@ export const MODE_HINT = {
   superset: 'Back-to-back, at your own pace. The classic.',
   circuit: 'Rounds over your stations. Tap Done, move on, repeat.',
   amrap: 'As many rounds as you can before the clock says stop.',
+  fortime: 'All the work, as fast as you can, under a time cap. 21-15-9 lives here.',
   emom: 'A new interval every minute on the minute. Finish early, rest the rest.',
   intervals: 'Work, rest, repeat. Tabata is 20 on, 10 off, 8 times.',
   runwalk: 'Run a bit, walk a bit, run a little more each level. Three finished runs move you up.',
@@ -44,6 +47,8 @@ export const MODE_HINT = {
 export function resultLine(res) {
   if (!res) return ''
   if (res.mode === 'amrap') return t('{0} rounds + {1} reps', res.rounds, res.extra)
+  if (res.mode === 'fortime') return res.ended === 'done' && !res.skipped ? `${modeName(res)} · ${fmtClock(res.sec)}`
+    : res.ended === 'cap' ? `${t('Time cap')} · ${t('{0} rounds + {1} reps', res.rounds, res.extra)}` : t('{0} rounds + {1} reps', res.rounds, res.extra)
   if (res.mode === 'emom' || res.mode === 'intervals') return `${modeName(res.cfg || res)} · ${fmtClock(res.sec)}`
   return `${tn('{0} round', '{0} rounds', res.rounds)} · ${fmtClock(res.sec)}`
 }
@@ -52,6 +57,8 @@ export function resultLine(res) {
 export function compareLine(cmp) {
   if (!cmp) return ''
   if (cmp.kind === 'same') return t('Same as last time. Consistency is a superpower.')
+  if (cmp.kind === 'finished') return t('Last time the cap got you. Today you finished.')
+  if (cmp.kind === 'time') return cmp.delta < 0 ? t('{0} faster than last time', fmtClock(-cmp.delta)) : t('{0} slower than last time', fmtClock(cmp.delta))
   if (cmp.kind === 'rounds') return cmp.delta > 0 ? t('{0} more rounds than last time', cmp.delta) : t('{0} fewer rounds than last time', -cmp.delta)
   if (cmp.kind === 'reps') return cmp.delta > 0 ? t('{0} more reps than last time', cmp.delta) : t('{0} fewer reps than last time', -cmp.delta)
   return cmp.delta < 0 ? t('Round {0} today: {1} s faster than last time', cmp.round, -cmp.delta) : t('Round {0} today: {1} s slower than last time', cmp.round, cmp.delta)

@@ -1,0 +1,106 @@
+// A WOD session as an ordinary openGym routine (lib/wod/). That is the whole trick of the
+// integration: the workout screen, the full-screen clock, the watches, the history, the records and
+// the widgets all run a routine already, so a session is written as one and they never have to know.
+//
+// The clock blocks are groups with a circuit (lib/circuit.js); warm-up and stretches are timed
+// circuits, the WOD whatever it is. Targets are the session's own (`excludeFromProgression`):
+// openGym's progression rules neither move them nor learn from them. The sets still count for the
+// history, the records and the estimated 1RMs the next week's weights are taken from.
+import type { Routine, RoutineSlot } from '../../types/model.ts'
+import { t } from '../i18n-core.ts'
+import { MOVE, LIFT, lvl } from './moves.ts'
+import type { Move } from './moves.ts'
+import { restOf, budgetOf, neat } from './engine.ts'
+import { wodLoad, strengthLoad } from './load.ts'
+import type { LoadCtx } from './load.ts'
+import { sessionTitle, wodTitle, anyName } from './names.ts'
+import type { Session, Dose, Wod } from './types.ts'
+
+export const WOD_FOLDER = 'WOD'
+/** The clock a WOD runs on, as lib/circuit.js keeps it. */
+export function clockOf(w: Wod): Record<string, unknown> {
+  if (w.mode === 'amrap') return { mode: 'amrap', cap: w.cap }
+  if (w.mode === 'emom') return { mode: 'emom', every: w.every, count: w.count }
+  if (w.mode === 'intervals') return { mode: 'intervals', work: w.work, rest: w.rest, rounds: w.rounds }
+  return { mode: 'fortime', rounds: w.rounds, cap: w.cap, ...(w.scheme ? { scheme: [...w.scheme] } : {}) }
+}
+const rowsOf = (w: Wod): number => (w.mode === 'emom' ? Math.ceil(w.count! / w.moves.length) : w.mode === 'amrap' ? 1 : w.rounds || 1)
+
+/** The dose a movement is really asked for: its reps move when the bell there is is not the one asked for. */
+export function realDose(c: LoadCtx, d: Dose, fixed: boolean): { n: number; w: number; guess: boolean } {
+  const m = MOVE[d.k]!
+  const l = wodLoad(c, m.load)
+  return { n: fixed || m.u !== 'reps' ? d.n : neat(m, Math.max(1, d.n * l.f)), w: l.w, guess: l.guess }
+}
+
+function slotFor(c: LoadCtx, d: Dose, sets: number, { fixed = false, sec = 0 } = {}): RoutineSlot {
+  const m: Move = MOVE[d.k]!
+  const { n, w, guess } = realDose(c, d, fixed)
+  const base: RoutineSlot = { id: m.id, sets, weight: w, ...(m.load ? {} : { bodyweight: true }) }
+  const note = guess ? t('Start with the empty bar and add only what you can move without stopping.') : ''
+  const withNote = note ? { note } : {}
+  if (sec > 0) return { ...base, mode: 'time', sec, ...withNote }
+  if (m.u === 'sec') return { ...base, mode: 'time', sec: n }
+  if (m.u === 'm') return { ...base, mode: 'distance', m: n, ...withNote }
+  return { ...base, mode: 'reps', reps: n, ...withNote }
+}
+
+export function sessionRoutine(s: Session, { id, name, minutes, c }: { id: string; name: string; minutes: number; c: LoadCtx }): Routine {
+  const ex: RoutineSlot[] = []
+  const b = budgetOf(minutes)
+  const softer = c.ease > 0
+  const group = (sg: string, title: string, slots: RoutineSlot[], circuit: Record<string, unknown> | null, rest = 0) => {
+    for (const x of slots) ex.push({ ...x, sg, sgName: title, ...(rest > 0 ? { sgRest: rest } : {}), ...(circuit ? { sgCircuit: { ...circuit } } : {}) })
+  }
+  if (s.warm.length) {
+    const rounds = b.warm >= 8 ? 3 : 2
+    const sec = Math.round((b.warm * 60) / (rounds * s.warm.length) / 5) * 5
+    group('warm', t('Warm-up'), s.warm.map(x => ({ id: x, mode: 'time', sets: rounds, sec, weight: 0, bodyweight: true })), { mode: 'circuit', rounds, gap: 0 })
+  }
+  if (s.strength) {
+    const l = LIFT[s.strength.k]!
+    const st = strengthLoad(c, s.strength)
+    const why = st.how === 'pct' ? t('{0}% of your 1RM, about RPE {1}.', st.pct, s.strength.rpe)
+      : st.how === 'start' ? t('No 1RM yet: start with the empty bar and add weight every set until it feels like RPE {0}. That set becomes your reference.', Math.min(7, s.strength.rpe))
+      : st.how === 'light' ? t('Light for you, so more reps: lower for 3 seconds on every one.')
+      : st.how === 'bw' ? t('Slow and clean. If all sets feel easy, lower for 3 seconds.')
+      : t('Pick a weight that feels like RPE {0} at the end of the set.', s.strength.rpe)
+    ex.push({
+      id: l.id, mode: 'reps', sets: st.sets, reps: st.reps, weight: st.w, restSec: restOf(s.strength), prog: 'off',
+      warmupSets: l.on === 'bar' && st.how === 'pct' ? 3 : l.on === 'bw' || st.how === 'start' ? 0 : 1, ...(l.on === 'bw' ? { bodyweight: true } : {}),
+      note: s.strength.last && st.how === 'pct' ? why + ' ' + t('Last set: as many clean reps as you can, stopping one short of failure.') : why,
+    })
+  }
+  if (s.skill) {
+    const sets = softer ? Math.max(2, Math.round(s.skill.sets * (1 - c.ease))) : s.skill.sets
+    group('skill', s.skill.sk ? t('Technique') : t('Accessory work'), s.skill.moves.map(d => slotFor(c, d, sets)), null, 45)
+  }
+  const wod = softer ? softWod(s.wod, c.ease) : s.wod
+  const sets = rowsOf(wod)
+  group('wod', wodTitle(wod), wod.moves.map(d => {
+    const slot = slotFor(c, d, sets, { fixed: !!wod.scheme, sec: wod.mode === 'intervals' ? wod.work : 0 })
+    return wod.scheme && slot.mode === 'reps' ? { ...slot, pyramid: [...wod.scheme], sgScheme: true } : slot
+  }), clockOf(wod))
+  if (s.cool.length) group('cool', t('Cool-down'), s.cool.map(x => ({ id: x, mode: 'time', sets: 1, sec: Math.round((b.cool * 60) / s.cool.length / 5) * 5, weight: 0, bodyweight: true })), { mode: 'circuit', rounds: 1, gap: 0 })
+  const notes = [
+    softer ? t('Softer week after your break: {0}% less load and volume.', Math.round(c.ease * 100)) : s.deload ? t('Light week on purpose. Leave wanting more.') : '',
+    s.swaps?.length ? t('Adapted: {0}', s.swaps.map(x => `${anyName(x.from)} → ${anyName(x.to)}`).join(', ')) : '',
+  ].filter(Boolean)
+  return {
+    id, name: name + ' · ' + sessionTitle({ ...s, wod }), emoji: s.type === 'engine' ? 'figureRun' : s.strength || s.type === 'oly' ? 'barbell' : 'pullup', folder: WOD_FOLDER,
+    prog: 'off', excludeFromProgression: true, ex, ...(notes.length ? { note: notes.join('\n') } : {}),
+  }
+}
+
+/** A WOD with `ease` less of it: a shorter clock or fewer rounds, never fewer kinds of movement. */
+export function softWod(w: Wod, ease: number): Wod {
+  const f = 1 - ease
+  if (w.mode === 'amrap') return { ...w, cap: Math.max(180, Math.round((w.cap! * f) / 60) * 60) }
+  if (w.mode === 'emom') return { ...w, count: Math.max(w.moves.length, Math.round((w.count! * f) / w.moves.length) * w.moves.length) }
+  if (w.scheme) {
+    const scheme = w.scheme.map(n => Math.max(1, Math.round(n * f)))
+    return { ...w, scheme, moves: w.moves.map(d => ({ k: d.k, n: MOVE[d.k]!.u === 'reps' ? scheme[0]! : d.n })) }
+  }
+  return { ...w, rounds: Math.max(1, Math.round(w.rounds! * f)) }
+}
+export const levelOf = (c: LoadCtx): number => lvl(c.a.level)

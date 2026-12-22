@@ -166,7 +166,8 @@ export const CUSTOM_MUSCLES = new Set([
 ]);
 let equipment = null;
 export const customEquipment = () => equipment || (equipment = new Set([
-  ...LIBRARY.map(e => e.eq).filter(Boolean), 'clubbell', 'macebell', 'bench', 'adjustable bench', 'pull-up bar'
+  ...LIBRARY.map(e => e.eq).filter(Boolean), 'clubbell', 'macebell', 'bench', 'adjustable bench', 'pull-up bar',
+  'dip bars', 'plyo box', 'gymnastic rings', 'jump rope', 'climbing rope'
 ]));
 const muscles = v => [...new Set((Array.isArray(v) ? v : []).map(m => String(m).toLowerCase().trim()).filter(m => CUSTOM_MUSCLES.has(m)))].slice(0, 6);
 function customMeta(c) {

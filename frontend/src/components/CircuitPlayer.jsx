@@ -9,7 +9,7 @@ import { t, tn } from '../lib/i18n.js'
 import { EXIDX } from '../lib/exercises.ts'
 import { exerciseNameText, fmtNum } from '../lib/format.ts'
 import { viewRow, exUnitOf } from '../lib/ex-unit.js'
-import { runStep, stepEndsAt, leftOf, nextWorkAfter, stationNow, stationSuggestions, compareResult, previousResult, plannedLength, stepAt, cleanCircuit, nextProgram } from '../lib/circuit.js'
+import { runStep, stepEndsAt, leftOf, nextWorkAfter, stationNow, stationSuggestions, compareResult, previousResult, plannedLength, runResult, startRun, stepAt, cleanCircuit, nextProgram } from '../lib/circuit.js'
 import { circuitLine, roundLabel, resultLine, compareLine, fmtClock } from '../lib/circuit-copy.js'
 import { useWakeLock } from '../lib/wakelock.js'
 import { setOverlayBack } from '../lib/back.js'
@@ -69,7 +69,8 @@ function Ready({ S, close }) {
   const stations = stationsOf(A.entries, g.unit, cfg => modeOf(cfg))
   const cfg = { ...g.cfg, roundRest: g.roundRest }
   const len = plannedLength(cfg, stations)
-  const last = previousResult(S.workouts, { mode: g.cfg.mode, ids: [...new Set(stations.map(s => s.id))] })
+  // The result this run would give before it starts: what "last time" is looked up by.
+  const last = previousResult(S.workouts, runResult(startRun({ unit: g.unit, cfg: g.cfg, stations })))
   return <div className="cp-body cp-ready">
     <div className="cp-top">
       <button type="button" className="iconbtn" aria-label={t('Close')} onClick={close}><Icon name="xmark" /></button>
@@ -82,7 +83,7 @@ function Ready({ S, close }) {
     <ol className="cp-stations">{stations.map((st, m) => <li key={m} className="cp-st">
       <Thumb ex={EXIDX[st.id] || { id: st.id, n: st.id }} />
       <span className="cp-st-m"><span className="cp-st-n">{nameOf(st.id)}</span>
-        <span className="cp-st-s">{st.mode === 'time' && ['intervals', 'emom'].includes(g.cfg.mode) ? '' : targetLine(S, st)}</span></span>
+        <span className="cp-st-s">{st.mode === 'time' && ['intervals', 'emom'].includes(g.cfg.mode) ? '' : g.cfg.scheme && st.mode === 'reps' ? [g.cfg.scheme.join('-'), st.w > 0 ? `${fmtNum(viewRow(S, st.id, { w: st.w }).w)} ${exUnitOf(S, st.id)}` : ''].filter(Boolean).join(' · ') : targetLine(S, st)}</span></span>
     </li>)}</ol>
     <div className="cp-ready-go">
       <Button variant="primary" icon="play" onClick={() => useCircuit.getState().start()}>{t('Start the clock')}</Button>
@@ -137,7 +138,7 @@ function Result({ S, run, result, close }) {
       <button type="button" className="iconbtn" aria-label={t('Close')} onClick={close}><Icon name="xmark" /></button>
     </div>
     <div className="cp-result-ico" aria-hidden="true"><Icon name="checkCircle" /></div>
-    <h2 className="cp-ready-h">{result.ended === 'stopped' ? t('Stopped. What you did is saved.') : t('Done and dusted')}</h2>
+    <h2 className="cp-ready-h">{result.ended === 'stopped' ? t('Stopped. What you did is saved.') : result.mode === 'fortime' && result.ended === 'cap' ? t('Time cap. What you did is saved.') : t('Done and dusted')}</h2>
     <div className="cp-score">{resultLine(result)}</div>
     {cmp && <p className="cp-ready-s">{cmp}</p>}
     {nextLevel && <p className="cp-ready-s cp-level-up" data-level-up={nextLevel}><Icon name="figureRun" /> {t('Level {0} next time', nextLevel)}</p>}
@@ -161,7 +162,7 @@ function Running({ S, run, close }) {
   if (!step) return null
   const end = stepEndsAt(run)
   const left = leftOf(run, now)
-  const st = stationNow(run, step.m)
+  const st = stationNow(run, step.m, step.r)
   const base = run.stations[step.m]
   const emomDone = step.emom && run.split
   const phase = step.k === 'prep' ? 'prep' : step.k === 'rest' || emomDone ? 'rest' : 'work'
@@ -171,7 +172,7 @@ function Running({ S, run, close }) {
   // In a rest (an EMOM interval you finished counts as one) the screen is about what comes next.
   const ahead = showRest
   const focus = ahead ? upNext || step : step
-  const focusSt = stationNow(run, focus.m)
+  const focusSt = stationNow(run, focus.m, focus.r)
   const ex = EXIDX[focusSt?.id]
   const after = ahead ? (upNext ? nextWorkAfter(run.cfg, run.stations, stepIndexOf(run, upNext)) : null) : upNext
   const total = step.sec

@@ -491,7 +491,13 @@ export default function RoutineEdit() {
     if (meta.circuit) {
       const members = ex.filter(e => e.sg === sg)
       const n = roundsPerStation(meta.circuit, members.length)
-      for (const e of members) e.sets = n
+      // A For Time with reps per round (21-15-9): each row opens on its own round's reps.
+      const scheme = meta.circuit.scheme
+      for (const e of members) {
+        e.sets = n
+        if (scheme && modeOf(e) === 'reps') { e.pyramid = [...scheme]; e.sgScheme = true }
+        else if (e.sgScheme) { delete e.pyramid; delete e.sgScheme }
+      }
     }
     cleanupSg(ex)
   })
@@ -553,7 +559,7 @@ export default function RoutineEdit() {
       <RoutineFolderRow r={r} />
       {/* How the routine runs (lib/circuit.js): set by set, or on the clock as one circuit. */}
       <SelectRow icon="stopwatch" title={t('Routine type')} sheetTitle={t('Routine type')} value={routineType} onChange={pickRoutineType}
-        options={['regular', 'circuit', 'amrap', 'emom', 'intervals', 'runwalk'].map(v => ({ value: v, label: typeName(v), subtitle: t(v === 'regular' ? 'Set by set, at your own pace. Supersets welcome.' : MODE_HINT[v]) }))} />
+        options={['regular', 'circuit', 'amrap', 'fortime', 'emom', 'intervals', 'runwalk'].map(v => ({ value: v, label: typeName(v), subtitle: t(v === 'regular' ? 'Set by set, at your own pace. Supersets welcome.' : MODE_HINT[v]) }))} />
       {/* Two controls that read alike and are not (issue #294). Progression picks how this
           routine's own targets move, and "No automatic progression" keeps them where they are.
           This switch decides whether the routine's workouts count at all: a deload routine's

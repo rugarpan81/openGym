@@ -18,6 +18,9 @@ export {
 // Vite code-splits locale, instruction and exercise-name packs via import.meta.glob. They are
 // lazy, so the production bundle ships English only until another language is selected.
 const localePacks = import.meta.glob('../locales/*.js')
+// openGym WOD's own strings, kept beside the locale packs so an update from upstream never conflicts
+// with them. Spanish so far; every other language shows them in English.
+const wodPacks = import.meta.glob('../locales-wod/*.js')
 const instrPacks = import.meta.glob('../instr/*.js')
 const exerciseNamePacks = import.meta.glob('../exercise-names/*.js')
 const descPacks = import.meta.glob('../exercise-desc/*.js')
@@ -68,12 +71,13 @@ export async function setLang(l, showEn, enOnly) {
   // The three packs are fetched side by side: one after the other, a start in any language but
   // English waited three round trips before Home could draw.
   const pack = async (packs, key, fallback) => { try { return (await packs[key]()).default } catch (e) { return fallback } }
-  const [dict, instr, exerciseNames] = await Promise.all([
+  const [dict, wodDict, instr, exerciseNames] = await Promise.all([
     base === 'en' ? {} : pack(localePacks, '../locales/' + base + '.js', {}),
+    wodPacks['../locales-wod/' + base + '.js'] ? pack(wodPacks, '../locales-wod/' + base + '.js', {}) : {},
     base === 'en' || !INSTR_LANGS.includes(base) ? null : pack(instrPacks, '../instr/' + base + '.js', null),
     base === 'en' || !EXERCISE_NAME_LANGS.includes(base) ? null : pack(exerciseNamePacks, '../exercise-names/' + base + '.js', null),
   ])
-  _setLangState(l, derivePack(l, dict), derivePack(l, instr), derivePack(l, exerciseNames), show, only)
+  _setLangState(l, derivePack(l, { ...wodDict, ...dict }), derivePack(l, instr), derivePack(l, exerciseNames), show, only)
   if (detailsLoaded) loadDetails()
   document.documentElement.lang = l
   document.documentElement.dir = RTL_LANGS.has(l) ? 'rtl' : 'ltr'

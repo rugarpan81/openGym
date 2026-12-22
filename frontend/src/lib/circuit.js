@@ -17,6 +17,9 @@
 //              the number of stations, so one exercise and an alternating EMOM are the same thing.
 //              Whatever is left of the interval after Done is the rest. No drift: interval n starts
 //              at start + n × every, whatever happened before.
+//   fortime    rounds as fast as you can, under a time cap (`cap`). `scheme` ([21, 15, 9]) gives each
+//              round its own reps, the same for every reps station; without one the reps are each
+//              station's own. Finished: the score is the time. Capped: rounds plus reps.
 //   intervals  work / rest × rounds over the stations (Tabata is 20/10 × 8). `program: 'runwalk'`
 //              is a run/walk ladder that moves up a level after every few finished sessions.
 //
@@ -25,7 +28,7 @@
 // a phone that was locked for three minutes wakes up exactly where the clock is.
 import { isWarmupRow } from './workout-model.ts'
 
-export const CIRCUIT_MODES = ['circuit', 'amrap', 'emom', 'intervals']
+export const CIRCUIT_MODES = ['circuit', 'amrap', 'fortime', 'emom', 'intervals']
 export const PREP_SEC = 10
 // The run/walk ladder (our own): run seconds, walk seconds, repeats; a 5 minute brisk walk first.
 // Three finished sessions on a level move it up one (RUNWALK_SESSIONS).
@@ -53,12 +56,25 @@ const clampInt = (v, [lo, hi, def]) => {
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def
 }
 
+/** The rep schemes the pickers offer; any list of 1 to 20 numbers from 1 to 200 is a valid one. */
+export const SCHEMES = [[21, 15, 9], [15, 12, 9], [27, 21, 15, 9], [21, 18, 15, 12, 9, 6, 3], [10, 9, 8, 7, 6, 5, 4, 3, 2, 1], [3, 6, 9, 12, 15]]
+export function cleanScheme(v) {
+  const out = (Array.isArray(v) ? v : []).map(n => Math.round(Number(n))).filter(n => Number.isFinite(n) && n >= 1).map(n => Math.min(200, n)).slice(0, 20)
+  return out.length > 1 ? out : null
+}
+/** Whether a time cap ends the run. */
+export const isCapped = cfg => cfg?.mode === 'amrap' || cfg?.mode === 'fortime'
+
 /** A clean config, or null for anything that is not a circuit. Only the fields the mode reads. */
 export function cleanCircuit(c) {
   if (!c || typeof c !== 'object' || !CIRCUIT_MODES.includes(c.mode)) return null
   const mode = c.mode
   if (mode === 'circuit') return { mode, rounds: clampInt(c.rounds, LIMITS.rounds), gap: clampInt(c.gap, LIMITS.gap) }
   if (mode === 'amrap') return { mode, cap: clampInt(c.cap, LIMITS.cap) }
+  if (mode === 'fortime') {
+    const scheme = cleanScheme(c.scheme)
+    return { mode, rounds: scheme ? scheme.length : clampInt(c.rounds, LIMITS.rounds), cap: clampInt(c.cap, LIMITS.cap), ...(scheme ? { scheme } : {}) }
+  }
   if (mode === 'emom') return { mode, every: clampInt(c.every, LIMITS.every), count: clampInt(c.count, LIMITS.count) }
   if (c.program === 'runwalk') {
     const level = clampInt(c.level, [1, RUNWALK.length, 1])
@@ -73,6 +89,7 @@ export function defaultCircuit(mode) {
   if (mode === 'runwalk') return cleanCircuit({ mode: 'intervals', program: 'runwalk', level: 1 })
   if (mode === 'tabata') return cleanCircuit({ mode: 'intervals', work: 20, rest: 10, rounds: 8 })
   if (mode === 'circuit') return cleanCircuit({ mode, rounds: 3, gap: 15 })
+  if (mode === 'fortime') return cleanCircuit({ mode, scheme: SCHEMES[0], cap: 720 })
   return cleanCircuit({ mode })
 }
 
@@ -118,6 +135,7 @@ export function restoreRegular(ex) {
   for (const e of ex || []) {
     if (!e) continue
     delete e.sgCircuit
+    if (e.sgScheme) { delete e.pyramid; delete e.sgScheme }   // the rows a 21-15-9 gave it
     const was = e.preType
     delete e.preType
     if (!was || typeof was !== 'object') { if (typeSg.has(e.sg)) { delete e.sg; delete e.sgName; delete e.sgRest; delete e.sgGap } continue }
@@ -222,7 +240,7 @@ const warmOf = cfg => (cfg.program === 'runwalk' ? RUNWALK_WARM : 0)
 function bodyCount(cfg, n, stations) {
   if (cfg.mode === 'emom') return cfg.count
   // The round rest is in every round but the last one.
-  if (cfg.mode === 'circuit') return cfg.rounds * roundSegments(cfg, stations || n).length - (cfg.roundRest > 0 ? 1 : 0)
+  if (cfg.mode === 'circuit' || cfg.mode === 'fortime') return cfg.rounds * roundSegments(cfg, stations || n).length - (cfg.roundRest > 0 ? 1 : 0)
   // intervals: work and rest after every work but the last; the warm-up walk first
   return (warmOf(cfg) ? 1 : 0) + cfg.rounds * n + (cfg.rest > 0 ? cfg.rounds * n - 1 : 0)
 }
@@ -243,7 +261,7 @@ export function stepAt(cfg, stations, i) {
     return { k: 'work', m, r: Math.floor(j / n), sec: own(m) }
   }
   if (cfg.mode === 'emom') return { k: 'work', m: j % n, r: Math.floor(j / n), sec: cfg.every, emom: true }
-  if (cfg.mode === 'circuit') {
+  if (cfg.mode === 'circuit' || cfg.mode === 'fortime') {
     const segs = roundSegments(cfg, stations)
     const r = Math.floor(j / segs.length)
     const seg = segs[j % segs.length]
@@ -280,6 +298,7 @@ export function nextWorkAfter(cfg, stations, i) {
 export function plannedLength(cfg, stations) {
   if (!cfg) return null
   if (cfg.mode === 'amrap') return cfg.cap
+  if (cfg.mode === 'fortime') return null   // the cap is a limit, not a length
   const total = stepCount(cfg, stations.length, stations)
   let sec = 0
   for (let i = 1; i < total; i++) { const s = stepAt(cfg, stations, i); if (s.sec == null) return null; sec += s.sec }
@@ -328,8 +347,8 @@ function begin(run, i, at, events) {
   run.at = at
   run.split = null
   if (step.k !== 'prep' && run.workFrom == null) run.workFrom = at
-  // The AMRAP cap starts with the first work step, never during get ready.
-  if (run.cfg.mode === 'amrap' && step.k === 'work' && run.capEndsAt == null) run.capEndsAt = at + run.cfg.cap * 1000
+  // The cap (AMRAP, For Time) starts with the first work step, never during get ready.
+  if (isCapped(run.cfg) && step.k === 'work' && run.capEndsAt == null) run.capEndsAt = at + run.cfg.cap * 1000
   events.push({ type: 'step', step, i, at })
 }
 
@@ -439,11 +458,14 @@ export function stopRun(prev, now = Date.now()) {
   return { run, events }
 }
 
-/** What the player shows for station `m` this round: its plan with your changes on the player. */
-export function stationNow(run, m) {
+/** What the player shows for station `m` in round `r` (this one): its plan with your changes on the
+ *  player. A rep scheme gives every round its own reps, so a change there is that round's alone. */
+export function stationNow(run, m, r = runStep(run)?.r ?? 0) {
   const s = run?.stations?.[m]
   if (!s) return null
   const a = run.adj?.[m] || {}
+  const scheme = s.mode === 'reps' ? run.cfg?.scheme : null
+  if (scheme) return { ...s, reps: a.byRound?.[r] ?? scheme[r] ?? s.reps, ...(a.w != null ? { w: a.w } : {}) }
   return { ...s, ...(a.reps != null ? { reps: a.reps } : {}), ...(a.w != null ? { w: a.w } : {}) }
 }
 
@@ -518,7 +540,15 @@ export function runResult(run, { partialReps = 0, name = '' } = {}) {
   const sec = Math.max(0, Math.round(((run.endedAt ?? from) - from) / 1000))
   const { roundRest: _rr, ...cfg } = run.cfg
   const clean = String(name || '').trim().slice(0, 40)
+  // For Time: what was asked, so a later run is only held against the very same workout, and the
+  // stations left out, so a run with a skip in it never reads as a full one.
+  const fortime = run.cfg.mode === 'fortime' ? {
+    plan: run.stations.map(s => `${s.id}:${run.cfg.scheme && s.mode === 'reps' ? run.cfg.scheme.join('-') : s.mode === 'time' ? s.sec + 's' : s.mode === 'distance' ? s.m + 'm' : s.reps}@${s.w || 0}`).join('|'),
+    skipped: run.log.filter(x => x.skipped).length,
+    changed: Object.keys(run.adj || {}).length > 0,
+  } : {}
   return {
+    ...fortime,
     sg: run.sg, mode: run.cfg.mode, ids: [...new Set(run.stations.map(s => s.id))], rounds, extra, roundTimes, sec, cfg,
     ended: run.ended || 'stopped', ...(clean ? { name: clean } : {}),
     stations: run.stations.map((s, m) => ({ id: s.id, done: work.filter(x => x.m === m).length })),
@@ -580,7 +610,7 @@ export const withoutAdvances = circuits => circuits.map(c => {
 
 /** The last result of the same circuit (same mode, same exercises) before workout `beforeId`, or null. */
 export function previousResult(workouts, result, beforeId = null) {
-  const key = r => r.mode + '|' + (r.ids || []).join(',')
+  const key = r => r.mode + '|' + (r.ids || []).join(',') + (r.mode === 'fortime' ? `|${r.plan || ''}|${r.cfg?.rounds || ''}` : '')
   const want = key(result)
   const list = Array.isArray(workouts) ? workouts : []
   for (let i = list.length - 1; i >= 0; i--) {
@@ -604,6 +634,17 @@ export function compareResult(today, last) {
     if (today.extra !== last.extra) return { kind: 'reps', delta: today.extra - last.extra }
     return { kind: 'same' }
   }
+  if (today.mode === 'fortime') {
+    // A time only stands against a time, a capped score against a capped score: a run the cap
+    // stopped was never finished, whatever its clock says. A skipped or changed station is another workout.
+    if (today.skipped || last.skipped || today.changed || last.changed) return null
+    if (today.ended === 'done' && last.ended === 'done') return today.sec === last.sec ? { kind: 'same' } : { kind: 'time', delta: today.sec - last.sec }
+    if (today.ended === 'cap' && last.ended === 'cap') {
+      if (today.rounds !== last.rounds) return { kind: 'rounds', delta: today.rounds - last.rounds }
+      return today.extra === last.extra ? { kind: 'same' } : { kind: 'reps', delta: today.extra - last.extra }
+    }
+    return today.ended === 'done' && last.ended === 'cap' ? { kind: 'finished' } : null
+  }
   let best = null
   const k = Math.min(today.roundTimes?.length || 0, last.roundTimes?.length || 0)
   for (let r = 0; r < k; r++) {
@@ -622,7 +663,8 @@ export function compareResult(today, last) {
 export function stationSuggestions(run, entries) {
   const out = []
   // Only a run that went the distance says anything about next time.
-  if (!run || run.ended === 'stopped') return out
+  // A For Time's reps are the workout itself: it is beaten by the clock, not by a rep more.
+  if (!run || run.ended === 'stopped' || run.cfg.mode === 'fortime') return out
   run.stations.forEach((s, m) => {
     const rows = (entries?.[s.idx]?.sets || []).filter(x => !isWarmupRow(x) && x.done)
     if (!rows.length) return

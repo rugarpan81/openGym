@@ -155,6 +155,27 @@ describe('massage ball and foam roller', () => {
   })
 
   test('a version 1 profile does not get the bench back', () => {
-    expect(profileEquipment({ equipment: ['dumbbell'], accV: 1 })).toEqual(['dumbbell'])
+    expect(profileEquipment({ equipment: ['dumbbell'], accV: 1 })).toEqual(['dumbbell', 'plyo box', 'gymnastic rings'])
+  })
+})
+
+describe('box, rings, dip bars and the two ropes', () => {
+  const p = equipment => ({ equipFilterOn: true, activeEquipId: 'g', equipProfiles: [{ id: 'g', name: 'g', equipment, accV: ACC_V }] })
+  test('need their own tick, whatever the catalogue calls the equipment', () => {
+    for (const [id, kit] of [['3650', 'plyo box'], ['0677', 'gymnastic rings'], ['0251', 'dip bars'], ['3885', 'jump rope'], ['0680', 'climbing rope']]) {
+      expect(exAvailable(p([]), EXIDX[id]), id).toBe(false)
+      expect(exAvailable(p([kit]), EXIDX[id]), id).toBe(true)
+    }
+    // Battle ropes are no skipping rope, and the other way round.
+    expect(exAvailable(p(['rope']), EXIDX['3885'])).toBe(false)
+    expect(exAvailable(p(['jump rope']), EXIDX['2612'])).toBe(true)
+  })
+  test('a bar muscle-up asks for a bar, not for rings', () => { expect(accessoriesOf(EXIDX['0558'])).toEqual(['pull-up bar']) })
+  test('floor and bench dips, a shin box and a boxing jab need none of it', () => {
+    for (const n of ['triceps dip floor', 'bench dip (knees bent)', 'shin box switch', 'boxing jab']) for (const a of ['dip bars', 'plyo box']) expect(accessoriesOf({ n, eq: 'body weight' })).not.toContain(a)
+  })
+  test('a profile from before keeps showing them until it is saved again', () => {
+    expect(profileEquipment({ equipment: ['rope', 'pull-up bar'], accV: 3 })).toEqual(expect.arrayContaining(['plyo box', 'gymnastic rings', 'dip bars', 'jump rope', 'climbing rope']))
+    expect(profileEquipment({ equipment: ['rope'], accV: 4 })).toEqual(['rope'])
   })
 })

@@ -7,7 +7,7 @@ import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavig
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { bindUI } from './components/ui.jsx'
-import { setWeightDecimals, isoOf } from './lib/format.ts'
+import { setWeightDecimals, isoOf, todayISO } from './lib/format.ts'
 import { withWatchForm } from './lib/daily-form.js'
 import { accentValue, applyAccent } from './lib/accent.js'
 import { seasonAccent } from './lib/seasonal.js'
@@ -57,6 +57,7 @@ import { useTourOffer } from './lib/tour-offer.js'
 import { exitWorkoutEdit, beginWorkout, bwSheet, finishWorkoutNow, confirmSheet } from './sheets.jsx'
 import { BrandMark } from './components/BrandLogo.jsx'
 import TabBar from './components/TabBar.jsx'
+import { needsSync, syncCycle } from './lib/wod/cycle.ts'
 import { startOrPreview, startPickerSheet } from './components/StartSheets.jsx'
 import ScrollTopButton from './components/ScrollTopButton.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
@@ -106,6 +107,9 @@ const Trainer = lazyView(() => import('./views/Trainer.jsx'))
 const CheckIn = lazyView(() => import('./views/CheckIn.jsx'))
 const RoutineEdit = lazyView(() => import('./views/RoutineEdit.jsx'))
 const Programmes = lazyView(() => import('./views/Programmes.jsx'))
+const WodCycle = lazyView(() => import('./views/Wod.jsx'))
+const WodNew = lazyView(() => import('./views/Wod.jsx').then(m => ({ default: m.WodNew })))
+const WodMe = lazyView(() => import('./views/Wod.jsx').then(m => ({ default: m.WodMe })))
 const ProgrammeEdit = lazyView(() => import('./views/Programmes.jsx').then(m => ({ default: m.ProgrammeEdit })))
 const Stats = lazyView(() => import('./views/Stats.jsx'))
 const History = lazyView(() => import('./views/History.jsx'))
@@ -172,6 +176,13 @@ function Shell() {
   useDailyWebdav(ready && !DEMO && !offlineBuild())
   // A circuit's clock that was running before a reload carries on from where it is now.
   useEffect(() => { if (!ready) return; wireCircuit(); restoreCircuit() }, [ready])
+  // A running WOD cycle (lib/wod/cycle.ts) follows the log and the calendar: after a workout, on a
+  // new day, and when a sync brings one from another device.
+  const day = todayISO()
+  useEffect(() => {
+    if (!ready || !S.wod?.cycle || !needsSync(useStore.getState().S)) return
+    useStore.getState().update(s => { syncCycle(s) })
+  }, [ready, day, S.wod, S.workouts, S.active, S.queue])
   // Back from "Sign in with OpenRouter" on the admin card (lib/openrouter-signin.js): the code in
   // the address is traded for the key, which becomes the instance's OpenRouter key. Admin only,
   // English like the rest of the admin card.
@@ -408,6 +419,9 @@ function Shell() {
       <Route path="/plan" element={<Plan />} />
       <Route path="/plan/r/:id" element={<RoutineEdit />} />
       <Route path="/plan/programmes" element={<Programmes />} />
+      <Route path="/plan/wod" element={<WodCycle />} />
+      <Route path="/plan/wod/new" element={<WodNew />} />
+      <Route path="/plan/wod/me" element={<WodMe />} />
       <Route path="/plan/prog/:id" element={<ProgrammeEdit />} />
       <Route path="/workout" element={<Workout />} />
       <Route path="/stats" element={<Stats />} />

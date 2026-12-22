@@ -1,0 +1,42 @@
+/* openGym WOD (views/Wod.jsx, components/wod/): built from openGym's own tokens, so every accent and
+   both themes carry over. The one thing of its own is the whiteboard: a WOD written as a box does. */
+.wod-chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
+.wod-chips .chip{min-height:38px}
+.wod-chips .chip:not(.on){background:var(--surface-3)}
+.wod-hint{font-size:var(--fs-footnote);color:var(--label-2);line-height:1.4;padding:0 14px 12px}
+.wod-pad{padding:12px 14px}
+.wod-lab{font-size:var(--fs-footnote);color:var(--label-2);margin:0 0 6px}
+.wod-kitw{display:grid;grid-template-columns:1fr minmax(0,9.5rem);align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--sep)}
+.wod-kitw label{font-size:var(--fs-subhead)}
+.wod-kitw .field{width:100%;min-width:0;text-align:end}
+.wod-kitw small{display:block;color:var(--label-2);font-size:var(--fs-footnote);line-height:1.35}
+.wod-skill{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 14px}
+.wod-skill+.wod-skill{border-top:1px solid var(--sep)}
+.wod-skill>span:first-child{flex:1 1 8.5rem;font-size:var(--fs-subhead)}
+.wod-skill .seg{flex:0 1 15rem;min-width:13rem}
+.wod-bar{height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden;margin:12px 0 4px}
+.wod-bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.wod-board{background:var(--surface-2,var(--surface-3));border-radius:var(--r-card);padding:14px 16px;margin:0 0 12px}
+.wod-board h4{margin:0 0 2px;font-size:var(--fs-title3);line-height:1.2;letter-spacing:-.02em;font-weight:700}
+.wod-board .sub{font-size:var(--fs-footnote);color:var(--label-2);margin:0 0 10px;line-height:1.4}
+.wod-line{display:grid;grid-template-columns:minmax(3.4rem,auto) 1fr auto;align-items:center;gap:10px;min-height:44px}
+.wod-line+.wod-line{border-top:1px solid var(--sep)}
+.wod-n{font-weight:700;font-variant-numeric:tabular-nums;color:var(--acc-ink)}
+.wod-w{display:block;font-size:var(--fs-footnote);color:var(--label-2)}
+.wod-blk{display:grid;grid-template-columns:5.6rem 1fr;gap:4px 12px;padding:11px 14px;font-size:var(--fs-subhead);line-height:1.4}
+.wod-blk+.wod-blk{border-top:1px solid var(--sep)}
+.wod-blk b{font-weight:600;color:var(--label-2);font-size:var(--fs-footnote);padding-top:2px}
+.wod-acts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.wod-duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wod-duo .btn{padding-inline:8px}
+.wod-note{display:flex;gap:10px;align-items:flex-start;font-size:var(--fs-footnote);line-height:1.45;color:var(--label-2);margin:0 0 12px}
+.wod-note .icn{flex:none;font-size:1.125rem;margin-top:1px}
+.wod-week summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;min-height:44px;font-size:var(--fs-body)}
+.wod-week summary::-webkit-details-marker{display:none}
+.wod-week summary .icn{color:var(--label-dim);transition:transform .15s}
+.wod-week[open] summary .icn{transform:rotate(180deg)}
+.wod-week+.wod-week{border-top:1px solid var(--sep)}
+.wod-week ol{margin:0;padding:0 14px 12px;list-style:none;font-size:var(--fs-subhead);line-height:1.45}
+.wod-week li{padding:5px 0;color:var(--label-2)}
+.wod-week li b{color:var(--label);font-weight:500;display:block}
+@media (prefers-reduced-motion:reduce){.wod-week summary .icn{transition:none}}

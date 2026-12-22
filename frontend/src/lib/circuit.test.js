@@ -331,3 +331,53 @@ describe('a distance station', () => {
     expect(entries[0].sets[0].r).toBeUndefined()
   })
 })
+
+describe('For Time (openGym WOD)', () => {
+  const cfg = cleanCircuit({ mode: 'fortime', scheme: [21, 15, 9], cap: 480 })
+  const st = [S(0, 'reps', { reps: 21, w: 40 }), S(1, 'reps', { reps: 21 })]
+  const go = () => tickRun(startRun({ unit: [0, 1], cfg, stations: st }, 0), PREP_SEC * 1000).run
+  it('takes its rounds from the scheme, and drops a scheme that is none', () => {
+    expect(cfg).toEqual({ mode: 'fortime', rounds: 3, cap: 480, scheme: [21, 15, 9] })
+    expect(cleanCircuit({ mode: 'fortime', rounds: 5, cap: 600, scheme: ['x'] })).toEqual({ mode: 'fortime', rounds: 5, cap: 600 })
+    expect(plannedLength(cfg, st)).toBe(null)
+    expect(roundsPerStation(cfg, 2)).toBe(3)
+  })
+  it('asks each round for its own reps, and scores the time', () => {
+    let run = go()
+    for (let n = 1; n <= 6; n++) run = doneStep(run, PREP_SEC * 1000 + n * 30000).run
+    expect(run.log.map(x => x.reps)).toEqual([21, 21, 15, 15, 9, 9])
+    expect(run.ended).toBe('done')
+    expect(runResult(run)).toMatchObject({ rounds: 3, sec: 180, ended: 'done', skipped: 0, changed: false })
+  })
+  it('stops at the cap and keeps what was done, never as a finish', () => {
+    let run = go()
+    for (let n = 1; n <= 3; n++) run = doneStep(run, PREP_SEC * 1000 + n * 30000).run
+    const r = tickRun(run, PREP_SEC * 1000 + 900000)
+    expect(r.run.ended).toBe('cap')
+    expect(r.run.partial).toEqual({ m: 1, r: 1 })
+    const capped = runResult(r.run, { partialReps: 6 })
+    expect(capped).toMatchObject({ rounds: 1, extra: 21, sec: 480, ended: 'cap' })
+    // Slower than a finish of 300 s it may look like: they are not compared as times.
+    const done = { ...capped, ended: 'done', rounds: 3, sec: 300 }
+    expect(compareResult(done, capped)).toEqual({ kind: 'finished' })
+    expect(compareResult(capped, done)).toBe(null)
+    expect(compareResult({ ...done, sec: 280 }, done)).toEqual({ kind: 'time', delta: -20 })
+    expect(compareResult({ ...done, skipped: 1 }, done)).toBe(null)
+  })
+  it('the cap waits while the clock is paused', () => {
+    let run = pauseRun(go(), PREP_SEC * 1000 + 60000)
+    run = resumeRun(run, PREP_SEC * 1000 + 660000)
+    expect(tickRun(run, PREP_SEC * 1000 + 700000).run.ended).toBe(null)
+  })
+  it('only the very same workout is "last time"', () => {
+    const r = runResult(go())
+    expect(previousResult([{ id: 'a', circuits: [r] }], r)).toBe(r)
+    expect(previousResult([{ id: 'a', circuits: [{ ...r, plan: r.plan.replace('@40', '@30') }] }], r)).toBe(null)
+    expect(stationSuggestions({ ...go(), ended: 'done' }, [])).toEqual([])
+  })
+  it('the regular routine comes back without the 21-15-9 rows', () => {
+    const ex = [{ id: 'a', sets: 3, reps: 8 }]
+    rememberRegular(ex); ex[0].sg = 'g'; setCircuit(ex, 'g', cfg); Object.assign(ex[0], { pyramid: [21, 15, 9], sgScheme: true })
+    expect(restoreRegular(ex)[0]).toEqual({ id: 'a', sets: 3, reps: 8 })
+  })
+})

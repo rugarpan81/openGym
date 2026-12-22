@@ -76,6 +76,14 @@ android {
         sideload {
             dimension = "channel"
             isDefault = true
+            // openGym WOD (docs/WOD.md): with -PwodApp the sideloaded APK is an app of its own, with
+            // its own name, icon and data, beside the official one. Its version comes from the
+            // workflow that builds it (.github/workflows/wod-apk.yml).
+            if (project.hasProperty('wodApp')) {
+                applicationIdSuffix ".wod"
+                if (project.hasProperty('wodVersionName')) versionName project.property('wodVersionName')
+                if (project.hasProperty('wodVersionCode')) versionCode Integer.parseInt(project.property('wodVersionCode') as String)
+            }
             buildConfigField "String", "CHANNEL", '"sideload"'
             buildConfigField "boolean", "BACKGROUND_LOCATION", "true"
         }
@@ -105,6 +113,7 @@ android {
     // WatchBridgePlugin answers "no Garmin" too (docs/GARMIN.md, "Licence and builds").
     sourceSets {
         sideload.java.srcDirs += ['src/gms/java', 'src/ciq/java']
+        if (project.hasProperty('wodApp')) sideload.res.srcDirs += ['src/wod/res']
         play.java.srcDirs += ['src/gms/java', 'src/ciq/java']
         // openGym Offline answers "no watch, no Garmin, no packs, no updater" like F-Droid.
         offline.java.srcDirs += ['src/fdroid/java']

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A kettlebell with a clock on its face: the WOD and the time it runs on. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M43,49 L40,38 C38.5,31.5 42.5,28 47.5,28 L60.5,28 C65.5,28 69.500,31.5 68,38 L65,49"
+        android:strokeColor="#FFB020" android:strokeWidth="6.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:fillColor="#FFB020" android:pathData="M54,44 C66,44 75,52.500 75,63 C75,69.500 72,75 67.500,78.500 C66.500,79.500 65.500,80 64,80 L44,80 C42.500,80 41.500,79.500 40.500,78.500 C36,75 33,69.500 33,63 C33,52.500 42,44 54,44 Z" />
+    <path android:pathData="M54,53 L54,63 L61,67.500"
+        android:strokeColor="#0C0E12" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

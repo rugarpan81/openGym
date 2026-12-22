@@ -24,7 +24,7 @@ function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name)
     if (statSync(p).isDirectory()) {
-      if (p === localesDir || name === 'instr' || name === 'node_modules') continue
+      if (p === localesDir || name === 'locales-wod' || name === 'instr' || name === 'node_modules') continue
       walk(p, out)
     } else if (/\.(js|jsx|ts|tsx)$/.test(name) && !/\.test\.(js|jsx|ts|tsx)$/.test(name) && !/\.d\.ts$/.test(name)) {
       out.push(p)
@@ -50,6 +50,13 @@ for (const file of walk(srcDir)) {
 const defined = new Set()
 for (const file of readdirSync(localesDir).filter(f => f.endsWith('.js'))) {
   const pack = (await import(pathToFileURL(join(localesDir, file)).href)).default
+  for (const key of Object.keys(pack)) defined.add(key)
+}
+
+// openGym WOD's strings live in a pack of their own (src/locales-wod), Spanish only so far.
+const wodDir = join(srcDir, 'locales-wod')
+for (const file of readdirSync(wodDir).filter(f => f.endsWith('.js'))) {
+  const pack = (await import(pathToFileURL(join(wodDir, file)).href)).default
   for (const key of Object.keys(pack)) defined.add(key)
 }
 

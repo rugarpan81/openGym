@@ -9,7 +9,23 @@ import { machineKindOf, profileMachines, NO_MACHINE } from './machine-kinds.js'
 // give away (a dumbbell fly lies on a bench, an inverted row hangs under a bar) carry `nd` from the
 // catalogue's "needs". They sit in the profile checklist beside the real equipment values.
 // "adjustable bench" (1.4.5): one that tilts, for the incline and decline work a flat bench can't do.
-export const ACCESSORIES = ['bench', 'adjustable bench', 'pull-up bar']
+// "plyo box", "gymnastic rings", "dip bars" and the two ropes (openGym WOD): the catalogue tags a box
+// jump and a ring dip as body weight, and calls battle ropes, a skipping rope and a climbing rope
+// all "rope", so a profile without them was offered all of it.
+export const ACCESSORIES = ['bench', 'adjustable bench', 'pull-up bar', 'dip bars', 'plyo box', 'gymnastic rings', 'jump rope', 'climbing rope']
+
+const NEEDS_BOX = /\bbox\b|stepbox/
+const NOT_A_BOX = /shin box|knee to box|quadriceps stretch/
+const DIP_BARS = /\bdips?\b/
+const NO_DIP_BARS = /bench|chair|floor|\bball\b|\bring|elbow|dip squat|stretch|suspen|dip cage|assisted|on straight bar/
+/** Which rope a "rope" exercise is done with: 'jump rope', 'climbing rope', or 'rope' (battle ropes, a strap). */
+export function ropeKindOf(ex) {
+  if (ex?.eq !== 'rope') return null
+  const n = String(ex.n || '').toLowerCase()
+  if (/battling|battle/.test(n)) return 'rope'
+  if (/jump|skip/.test(n)) return 'jump rope'
+  return /climb|rope pull up|rope inverted row/.test(n) ? 'climbing rope' : 'rope'
+}
 
 // Machines that carry their own seat, bar or bench: "lever incline chest press" needs no bench.
 const SELF_CONTAINED = new Set(['leverage machine', 'sled machine', 'assisted'])
@@ -30,6 +46,11 @@ export function accessoriesOf(ex) {
   if (/\bbench\b/.test(n) || tilt) need.push('bench')
   if (tilt) need.push('adjustable bench')
   if (/pull-up|pull up|chin-up|\bchin\b|hanging|dead hang|muscle-up|muscle up/.test(n)) need.push('pull-up bar')
+  if (DIP_BARS.test(n) && !NO_DIP_BARS.test(n) && (ex.eq === 'body weight' || ex.eq === 'weighted')) need.push('dip bars')
+  if (NEEDS_BOX.test(n) && !NOT_A_BOX.test(n)) need.push('plyo box')
+  if (/\brings?\b/.test(n) && ex.eq !== 'suspension trainer') need.push('gymnastic rings')
+  const rope = ropeKindOf(ex)
+  if (rope && rope !== 'rope') need.push(rope)
   for (const a of Array.isArray(ex.nd) ? ex.nd : []) if (ACCESSORIES.includes(a) && !need.includes(a)) need.push(a)
   return need
 }
@@ -148,13 +169,20 @@ export function knownKit(S) {
 // ball exercises it always showed, again until it is saved.
 // Version 3 split the adjustable bench off the bench (1.4.5): a profile that had a bench kept its
 // incline and decline work, again until it is saved.
-export const ACC_V = 3
+// Version 4 added the box, the rings, the dip bars and the two ropes (openGym WOD), the same way:
+// what a profile showed before stays until it is saved again, dips where there is a pull-up bar.
+export const ACC_V = 4
 export function profileEquipment(p) {
   const have = p?.equipment || []
   if (!p || p.accV === ACC_V) return have
   const add = (p.accV || 0) < 1 ? [...ACCESSORIES] : []
   if ((p.accV || 0) < 2 && have.includes('roller')) add.push('massage ball')
   if ((p.accV || 0) < 3 && (have.includes('bench') || add.includes('bench'))) add.push('adjustable bench')
+  if ((p.accV || 0) < 4) {
+    add.push('plyo box', 'gymnastic rings')
+    if (have.includes('pull-up bar') || add.includes('pull-up bar')) add.push('dip bars')
+    if (have.includes('rope')) add.push('jump rope', 'climbing rope')
+  }
   return [...new Set([...have, ...add])]
 }
 
@@ -172,7 +200,9 @@ export function eqAvailable(equipment, ex, machines) {
     // Equipment no profile can tick (an imported exercise's "custom") would hide the user's own
     // exercise under every profile, with no way to bring it back. It stays, like body weight.
     if (!ALL_EQUIPMENT.includes(ex.eq)) return true
-    if (!have.includes(ex.eq)) return false
+    // A skipping or climbing rope is its own tick (accessoriesOf asks for it), not the battle ropes'.
+    const rope = ropeKindOf(ex)
+    if (!have.includes(ex.eq) && !(rope && rope !== 'rope')) return false
   }
   return accessoriesOf(ex).every(a => have.includes(a))
 }

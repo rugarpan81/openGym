@@ -1,0 +1,81 @@
+# openGym WOD
+
+Ciclos de entrenamiento funcional sobre openGym: de 4 a 12 semanas, a la medida del material, el
+nivel y el tiempo de cada persona. Todo son reglas, sin conexión y sin IA.
+
+## Dónde está cada cosa
+
+| Archivo | Qué hace |
+|---|---|
+| `frontend/src/lib/wod/moves.ts` | Movimientos, levantamientos, técnica, calentamientos. **Aquí se añaden ejercicios.** |
+| `frontend/src/lib/wod/engine.ts` | El motor: semanas, fuerza, WOD, tiempos, sustituciones |
+| `frontend/src/lib/wod/load.ts` | Los kilos: 1RM, material disponible, regreso tras un parón |
+| `frontend/src/lib/wod/cycle.ts` | El ciclo en marcha: empezar, avanzar, omitir, recalcular, terminar |
+| `frontend/src/lib/wod/routine.ts` | Convierte una sesión en una rutina normal de openGym |
+| `frontend/src/views/Wod.jsx`, `components/wod/` | Pantallas |
+| `frontend/src/locales-wod/es.js` | Textos en español (las claves son el texto en inglés) |
+| `frontend/src/lib/circuit.js` | Reloj de openGym, con el modo nuevo `fortime` |
+
+Los datos viven en una sola clave del perfil, `S.wod`. Las sesiones de la semana son rutinas
+normales en la cola de openGym (`S.queue`), así que Inicio, historial, widgets y avisos funcionan
+sin saber nada de ciclos.
+
+## Reglas del motor (versión 1)
+
+- **Determinista.** La misma configuración y la misma semilla dan el mismo ciclo. Un ciclo empezado
+  no cambia solo: los resultados cambian los pesos, no las sesiones.
+- **Semana.** Cada objetivo tiene su reparto de sesiones según los días (`TYPES`).
+- **Fuerza.** Sube del 68 al 85 % del 1RM (`WAVE`). Hay una semana suave antes de superar el máximo
+  de semanas seguidas (6 por defecto). Con 30 minutos no hay fuerza.
+- **WOD.** Se alternan duraciones, no se repite el modo dos sesiones seguidas y los movimientos
+  recientes puntúan menos. Un movimiento no dominado nunca sale en un WOD.
+- **Pesos.** Un porcentaje exige un 1RM de los últimos 180 días o una marca escrita. Sin referencia,
+  barra vacía. Con poco peso disponible, más repeticiones.
+- **Tiempo.** Cada bloque tiene su presupuesto (`BUDGET`) y la suma nunca pasa de los minutos pedidos.
+- **Ausencias.** Si en la semana se entrenó algo, lo que falta se descarta y se avanza. Si no se
+  entrenó nada, el ciclo espera. Tras más de 10 días (ajustable), la semana es un 20 % más suave.
+- **Dos sesiones de fuerza perdidas seguidas:** la semana siguiente empieza por fuerza.
+
+Los porcentajes, repeticiones y pesos de partida son valores razonables elegidos al escribir el
+motor. No los ha validado un entrenador.
+
+Si cambias una regla de forma que la misma configuración dé otro ciclo, sube `RULES`.
+
+## Añadir un movimiento
+
+En `MOVES` (`moves.ts`), una línea:
+
+```ts
+mv('swing', '0549', 'Kettlebell swings', 'Swings con kettlebell', 'hinge', 'W', ['kettlebell'], 1.9, [12, 15, 21], ['back', 'hip'], { ...kb(12, 16, 24), sch: true })
+```
+
+En orden: clave, id del catálogo, nombre en inglés y español, patrón, tipo (`M` cardio, `G`
+gimnástico, `W` con carga), material necesario (**todo** lo de la lista), segundos por repetición,
+repeticiones por ronda (principiante, escalado, Rx), zonas que carga y opciones: peso objetivo,
+habilidad que exige (`sk`) y si vale para un 21-15-9 (`sch`).
+
+Después: `cd frontend && npx vitest run src/lib/wod`. Las pruebas comprueban que el ejercicio existe
+y que cientos de combinaciones siguen dando ciclos válidos.
+
+## La app de Android
+
+`.github/workflows/wod-apk.yml` compila la APK y la publica en Releases de tu repositorio. Se llama
+"openGym WOD", se instala junto a la oficial y tiene sus propios datos.
+
+1. En GitHub, haz un **fork** de openGym y, en la pestaña **Actions**, activa los workflows.
+2. Sube estos cambios a una rama llamada `wod`. La compilación empieza sola con cada subida.
+3. Para poder lanzarla también a mano, pon `wod` como rama principal (Settings, General).
+4. Cuando termine, abre **Releases** en el móvil, descarga el `.apk` e instálalo.
+
+**Firma.** Sin configurar nada, la primera APK sirve para probar, pero la siguiente no se instalará
+encima. Para tener actualizaciones, ejecuta una vez `scripts/android/wod-key.sh` en un ordenador con
+Linux y guarda en GitHub los dos secretos que indica. Haz copia de esa carpeta: sin ella no podrás
+actualizar la app sin desinstalarla.
+
+El reloj Wear OS oficial no se empareja con esta app, porque exige el mismo identificador.
+
+## Licencia
+
+El código es AGPL-3.0: si repartes la app, el código debe estar disponible. Las animaciones son de
+Gym visual y solo pueden ir en una versión **no comercial**, a 180 px y con su aviso (NOTICE.md).
+"CrossFit" es una marca registrada; la app no la usa.

@@ -49,7 +49,7 @@ import KitChips from './components/KitChips.jsx'
 import { normalizeAliases } from './lib/exercise-aliases.js'
 import ExerciseAliasesEditor, { ExerciseAliasesField, ExerciseAliasesLink } from './components/ExerciseAliases.jsx'
 import { SG_NAME_MAX } from './lib/superset-meta.js'
-import { cleanCircuit, defaultCircuit, RUNWALK, RUNWALK_WARM, applyProgramAdvances, withoutAdvances } from './lib/circuit.js'
+import { cleanCircuit, defaultCircuit, SCHEMES, RUNWALK, RUNWALK_WARM, applyProgramAdvances, withoutAdvances } from './lib/circuit.js'
 import { modeName, MODE_HINT } from './lib/circuit-copy.js'
 import { REST_MAX, fmtRest, restWheelValue, fmtDuration } from './lib/duration.js'
 import Icon from './components/Icon.jsx'
@@ -4822,7 +4822,7 @@ export const renameWorkoutSheet = () => ui().openSheet(close => <RenameWorkout c
 // A group's settings: its name, and how it is done (lib/circuit.js). A superset at your own pace,
 // or on the clock: a circuit, an AMRAP, an EMOM, intervals or the run/walk program. Each type shows
 // only what it needs, so an EMOM asks for two numbers and nothing else.
-const CIRCUIT_TYPES = ['superset', 'circuit', 'amrap', 'emom', 'intervals', 'runwalk']
+const CIRCUIT_TYPES = ['superset', 'circuit', 'amrap', 'fortime', 'emom', 'intervals', 'runwalk']
 const typeOf = c => (!c ? 'superset' : c.program === 'runwalk' ? 'runwalk' : c.mode)
 function SupersetSettings({ meta, onSave, close, single = false }) {
   const inputRef = useRef(null)
@@ -4873,6 +4873,12 @@ function SupersetSettings({ meta, onSave, close, single = false }) {
       </>}
       {type === 'circuit' && <>{countRow('repeat', t('Rounds'), 'rounds', 1, 50)}{timeRow('timer', t('Rest between stations'), 'gap', { max: 300, off: t('Off') })}{roundRest}</>}
       {type === 'amrap' && timeRow('stopwatch', t('Time cap'), 'cap', { min: 60, max: 3600 })}
+      {type === 'fortime' && <>
+        <SelectRow icon="repeat" title={t('Reps per round')} value={circuit.scheme ? circuit.scheme.join('-') : ''}
+          onChange={v => setCircuitCfg(c => { const { scheme: _s, ...rest } = c; return cleanCircuit(v ? { ...rest, scheme: v.split('-') } : { ...rest, rounds: 3 }) })}
+          options={[{ value: '', label: t('The same every round') }, ...SCHEMES.map(x => ({ value: x.join('-'), label: x.join('-') }))]} />
+        {!circuit.scheme && countRow('repeat', t('Rounds'), 'rounds', 1, 50)}
+        {timeRow('stopwatch', t('Time cap'), 'cap', { min: 60, max: 3600 })}</>}
       {type === 'emom' && <>{timeRow('stopwatch', t('A new interval every'), 'every', { min: 10, max: 600 })}{countRow('repeat', t('Intervals'), 'count', 1, 99)}</>}
       {type === 'intervals' && <>{timeRow('bolt', t('Work'), 'work', { min: 5, max: 3600 })}{timeRow('timer', t('Rest'), 'rest', { max: 600, off: t('Off') })}{countRow('repeat', t('Rounds'), 'rounds', 1, 50)}{roundRest}</>}
       {type === 'runwalk' && <>{countRow('figureRun', t('Level'), 'level', 1, RUNWALK.length)}

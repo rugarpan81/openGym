@@ -12,7 +12,7 @@ import { useStore } from './useStore.js'
 import { useUI } from './useUI.js'
 import {
   startRun, tickRun, doneStep, skipStep, pauseRun, resumeRun, stopRun, runStep, stepEndsAt, leftOf,
-  logStation, trimUnlogged, runResult, circuitOf, stationsOf, lockCues, programAdvance, stationNow,
+  logStation, trimUnlogged, runResult, circuitOf, stationsOf, lockCues, programAdvance, stationNow, isCapped,
 } from '../lib/circuit.js'
 import { cueWords } from '../lib/circuit-copy.js'
 import { supersetMeta } from '../lib/superset-meta.js'
@@ -158,7 +158,7 @@ export const useCircuit = create((set, get) => ({
         if (MOBILE) disarmRestAlert()
         // The station the clock caught you in: its reps are asked for before the result is kept.
         const p = run.partial
-        if (p && run.stations[p.m]?.mode === 'reps' && (run.cfg.mode === 'amrap' || end.reason === 'stopped')) set({ ask: { m: p.m } })
+        if (p && run.stations[p.m]?.mode === 'reps' && (isCapped(run.cfg) || end.reason === 'stopped')) set({ ask: { m: p.m } })
         else get().finish()
       }
     }
@@ -212,6 +212,14 @@ export const useCircuit = create((set, get) => ({
     const run = get().run
     if (!run) return
     const cur = stationNow(run, m) || {}
+    // A rep scheme (21-15-9) has reps per round: a change is this round's, the next keeps its own.
+    if (run.cfg.scheme && patch.reps != null) {
+      const r = runStep(run)?.r ?? 0
+      const a = run.adj?.[m] || {}
+      const next = { ...run, adj: { ...run.adj, [m]: { ...a, byRound: { ...a.byRound, [r]: Math.max(0, Math.min(999, Math.round(patch.reps))) } } } }
+      set({ run: next }); save(next)
+      return
+    }
     const next = { ...run, adj: { ...run.adj, [m]: { ...(run.adj?.[m] || {}), ...patch } } }
     if (patch.reps != null) next.adj[m].reps = Math.max(0, Math.min(999, Math.round(patch.reps)))
     if (patch.w != null) next.adj[m].w = Math.max(0, Math.round(patch.w * 100) / 100)
