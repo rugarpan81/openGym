@@ -108,6 +108,7 @@ const CheckIn = lazyView(() => import('./views/CheckIn.jsx'))
 const RoutineEdit = lazyView(() => import('./views/RoutineEdit.jsx'))
 const Programmes = lazyView(() => import('./views/Programmes.jsx'))
 const WodCycle = lazyView(() => import('./views/Wod.jsx'))
+const WodProgress = lazyView(() => import('./views/WodProgress.jsx'))
 const WodNew = lazyView(() => import('./views/Wod.jsx').then(m => ({ default: m.WodNew })))
 const WodMe = lazyView(() => import('./views/Wod.jsx').then(m => ({ default: m.WodMe })))
 const ProgrammeEdit = lazyView(() => import('./views/Programmes.jsx').then(m => ({ default: m.ProgrammeEdit })))
@@ -422,6 +423,7 @@ function Shell() {
       <Route path="/plan/wod" element={<WodCycle />} />
       <Route path="/plan/wod/new" element={<WodNew />} />
       <Route path="/plan/wod/me" element={<WodMe />} />
+      <Route path="/plan/wod/progress" element={<WodProgress />} />
       <Route path="/plan/prog/:id" element={<ProgrammeEdit />} />
       <Route path="/workout" element={<Workout />} />
       <Route path="/stats" element={<Stats />} />

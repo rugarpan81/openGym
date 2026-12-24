@@ -182,6 +182,7 @@ export function WodMe() {
       <Row icon="bed" title={t('Light week at the latest after')} subtitle={t('weeks')}><Stepper value={w.prefs.maxHard} min={3} max={8} decimal={false} ariaLabel={t('Weeks without a light one')} onChange={maxHard => setP({ maxHard })} /></Row>
       <Row icon="calendar" title={t('A softer return after')} subtitle={t('days without training')}><Stepper value={w.prefs.backDays} min={7} max={21} decimal={false} ariaLabel={t('Days without training')} onChange={backDays => setP({ backDays })} /></Row>
       <Row icon="chartLine" title={t('How much softer')} subtitle="%"><Stepper value={w.prefs.backEase} min={10} max={30} step={5} decimal={false} ariaLabel={t('How much softer')} onChange={backEase => setP({ backEase })} /></Row>
+      <Row icon="flag" title={t('Benchmarks in the cycle')} subtitle={t('The same WOD in the first and the last week, to see what changed. For cycles written from now on.')}><Switch checked={w.prefs.tests} onChange={tests => setP({ tests })} /></Row>
       <Row icon="dumbbell" title={t('Show the session before it starts')} subtitle={t('To say what you have today. Off: Start begins at once.')}><Switch checked={w.prefs.askKit} onChange={askKit => setP({ askKit })} /></Row>
     </Section>
     {c && <div className="wod-acts" style={{ marginBottom: 24 }}><Button variant="primary" onClick={apply}>{t('Apply to what is left')}</Button>
@@ -211,7 +212,8 @@ export default function WodCycle() {
   if (!c) return <div className="narrow">
     <Head title="WOD" sub={t('Cycles written for your kit, your level and your time.')} back="/plan" />
     <div className="wod-acts" style={{ marginBottom: 22 }}><Button variant="primary" onClick={() => nav('/plan/wod/new')}>{t('Make my cycle')}</Button></div>
-    <Section><Row icon="gear" title={t('My WOD profile')} subtitle={t('Kit, level, limits and settings')} accessory="chevron" onClick={() => nav('/plan/wod/me')} /></Section>
+    <Section><Row icon="chartLine" title={t('My progress')} subtitle={t('Benchmarks, 1RMs and how the weeks went')} accessory="chevron" onClick={() => nav('/plan/wod/progress')} />
+      <Row icon="gear" title={t('My WOD profile')} subtitle={t('Kit, level, limits and settings')} accessory="chevron" onClick={() => nav('/plan/wod/me')} /></Section>
     {past}
   </div>
   const p = progressOf(c)
@@ -245,6 +247,7 @@ export default function WodCycle() {
       return <Row key={i} icon={st === 'done' ? 'checkCircle' : st ? 'skipForward' : s.strength || s.type === 'oly' ? 'barbell' : s.type === 'engine' ? 'figureRun' : 'kettlebell'} iconTint={st === 'done' ? 'var(--green)' : st ? 'var(--label-dim)' : undefined}
         title={sessionTitle(st ? s : { ...s, wod: wodToday(s, ctx) })} subtitle={[t('Day {0}', at + 1), typeName(s.type), st === 'done' ? t('done') : st ? t('left out') : s.wod.moves.map(d => moveName(d.k)).join(', ')].join(' · ')} accessory="chevron" onClick={() => wodSessionSheet(i)} />
     })}</Section>
+    <Section><Row icon="chartLine" title={t('My progress')} subtitle={t('Benchmarks, 1RMs and how the weeks went')} accessory="chevron" onClick={() => nav('/plan/wod/progress')} /></Section>
     {c.w + 1 < c.weeks && <Section title={t('Coming up')} footer={t('The weights are set when each week starts, from what you have lifted by then.')}><WeekList plan={c.plan.slice(c.w + 1)} from={c.w + 1} /></Section>}
     {c.log.length > 0 && <Section title={t('What changed')}><details className="wod-week"><summary><span>{tn('{0} change', '{0} changes', c.log.length)}</span><Icon name="chevronDown" /></summary>
       <ol>{[...c.log].reverse().map((r, i) => <li key={i}>{fmtDate(r.d)} · {t('Week {0}', r.w + 1)}: {LOG_TEXT[r.k]?.(r)}</li>)}</ol></details></Section>}

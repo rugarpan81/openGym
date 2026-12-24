@@ -12,7 +12,7 @@ import { wodOf, routineIdOf, slotKey, setTodayKit, changeWod, changeMove, skipSe
 import { sessionMin, substitutes } from '../../lib/wod/engine.ts'
 import { MOVE, LIFT, lvl } from '../../lib/wod/moves.ts'
 import { strengthLoad } from '../../lib/wod/load.ts'
-import { realDose, wodToday } from '../../lib/wod/routine.ts'
+import { realDose, fixOf, wodToday } from '../../lib/wod/routine.ts'
 import { moveName, liftName, anyName, drillName, typeName, wodTitle, sessionTitle, doseText, skillName, kitName } from '../../lib/wod/names.ts'
 import { fmtClock } from '../../lib/circuit-copy.js'
 import { kitTodaySheet } from './KitEditor.jsx'
@@ -44,7 +44,7 @@ export function Whiteboard({ S, session, ctx, onSwap }) {
     <h4>{wodTitle(w)}</h4>
     <p className="sub">{sub}</p>
     {w.moves.map((d, i) => {
-      const r = realDose(ctx, d, fixed)
+      const r = realDose(ctx, d, fixed || !!w.bench, fixOf(ctx, w, i))
       const load = loadText(S, d.k, r.w)
       const n = w.mode === 'intervals' ? '' : w.scheme && MOVE[d.k].u === 'reps' ? w.scheme.join('-') : doseText({ k: d.k, n: r.n })
       return <div className="wod-line" key={d.k + i} style={n && n.length <= 7 ? undefined : { gridTemplateColumns: '1fr auto' }}>
@@ -135,6 +135,7 @@ function SessionSheet({ i: first, close, open }) {
       </button>
     </div>}
     {session.kit && session.swaps?.length > 0 && <p className="wod-note"><Icon name="swap" /><span>{session.swaps.map(x => `${anyName(x.from)} → ${anyName(x.to)}`).join(' · ')}</span></p>}
+    {!state && wodToday(session, ctx).bench && <p className="wod-note"><Icon name="flag" /><span>{c.w === 0 ? t('Benchmark: you do it again in the last week, exactly the same, to see what changed. Change anything in it and it is not compared.') : t('Benchmark: exactly as you did it before. Change anything in it and it is not compared.')}</span></p>}
     <Whiteboard S={S} session={session} ctx={ctx} onSwap={state ? null : k => swapSheet(first, k)} />
     <div className="sect-b">
       <div className="wod-blk"><b>{t('Warm-up')}</b><span>{session.warm.map(drillName).join(', ')}</span></div>

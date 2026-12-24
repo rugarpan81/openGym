@@ -12,8 +12,10 @@ nivel y el tiempo de cada persona. Todo son reglas, sin conexión y sin IA.
 | `frontend/src/lib/wod/load.ts` | Los kilos: 1RM, material disponible, regreso tras un parón |
 | `frontend/src/lib/wod/cycle.ts` | El ciclo en marcha: empezar, avanzar, omitir, recalcular, terminar |
 | `frontend/src/lib/wod/adapt.ts` | Lo que el ciclo aprende de cómo han ido las sesiones |
+| `frontend/src/lib/wod/bench.ts` | Los WOD de referencia y la comparación de resultados |
+| `frontend/src/lib/wod/progress.ts` | Los datos de la pantalla de evolución |
 | `frontend/src/lib/wod/routine.ts` | Convierte una sesión en una rutina normal de openGym |
-| `frontend/src/views/Wod.jsx`, `components/wod/` | Pantallas |
+| `frontend/src/views/Wod.jsx`, `WodProgress.jsx`, `components/wod/` | Pantallas |
 | `frontend/src/locales-wod/es.js` | Textos en español (las claves son el texto en inglés) |
 | `frontend/src/lib/circuit.js` | Reloj de openGym, con el modo nuevo `fortime` |
 
@@ -21,7 +23,7 @@ Los datos viven en una sola clave del perfil, `S.wod`. Las sesiones de la semana
 normales en la cola de openGym (`S.queue`), así que Inicio, historial, widgets y avisos funcionan
 sin saber nada de ciclos.
 
-## Reglas del motor (versión 1)
+## Reglas del motor (versión 2)
 
 - **Determinista.** La misma configuración y la misma semilla dan el mismo ciclo. Un ciclo empezado
   no cambia solo: los resultados cambian los pesos, no las sesiones.
@@ -54,6 +56,21 @@ calcula cada vez a partir del historial, así que corregir o borrar una sesión 
 - **For Time sin terminar.** Cuenta como duro, o como demasiado con menos de dos tercios hechos.
 - **Semana suave.** Se propone si dos de las tres últimas sesiones fueron demasiado. Con la semana sin
   empezar se adelanta la que estaba prevista; con la semana empezada, se aligera lo que queda.
+
+## WOD de referencia (`bench.ts`)
+
+Un ciclo nuevo lleva el mismo en la primera y en la última semana. Se elige según material, nivel,
+objetivo y tiempo, y se puede apagar en el perfil WOD. Murph solo se hace a mano.
+
+- **Colocación.** En un día sin fuerza pesada, sin técnica antes. Si la semana solo tiene días de
+  fuerza, va después de la fuerza las dos veces.
+- **Congelado.** Movimientos, repeticiones, reloj y kilos (`Wod.fix`). La última semana usa los kilos
+  que se movieron de verdad en la primera. No se recorta tras sesiones duras.
+- **Comparación.** El resultado se lee del entrenamiento y no se guarda. Solo se comparan dos intentos
+  idénticos (`Attempt.sig`). Cambiar un movimiento, el peso o las repeticiones, o hacerlo en una
+  semana suave, impide comparar.
+- **Barra.** Solo se elige uno con barra si hay un 1RM escrito para cargarla.
+- **Ciclos antiguos.** Uno creado con las reglas 1 sigue sin WOD de referencia, aunque se recalcule.
 
 Los porcentajes, repeticiones y pesos de partida son valores razonables elegidos al escribir el
 motor. No los ha validado un entrenador.

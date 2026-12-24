@@ -11,12 +11,20 @@ import { t } from '../i18n-core.ts'
 import { MOVE, LIFT, lvl } from './moves.ts'
 import type { Move } from './moves.ts'
 import { restOf, budgetOf, neat } from './engine.ts'
+import { plain } from './bench.ts'
 import { wodLoad, strengthLoad } from './load.ts'
 import type { LoadCtx } from './load.ts'
 import { sessionTitle, wodTitle, anyName } from './names.ts'
 import type { Session, Dose, Wod } from './types.ts'
 
 export const WOD_FOLDER = 'WOD'
+/** Movement `i`'s frozen weight in the profile's unit, or null. */
+export function fixOf(c: LoadCtx, w: Wod, i: number): number | null {
+  const v = w.fix?.w[i]
+  if (v == null) return null
+  const u = c.S.unit === 'lb' ? 'lb' : 'kg'
+  return w.fix!.u === u ? v : Math.round((u === 'lb' ? v * 2.2046226 : v / 2.2046226) * 2) / 2
+}
 /** The clock a WOD runs on, as lib/circuit.js keeps it. */
 export function clockOf(w: Wod): Record<string, unknown> {
   if (w.mode === 'amrap') return { mode: 'amrap', cap: w.cap }
@@ -26,16 +34,17 @@ export function clockOf(w: Wod): Record<string, unknown> {
 }
 const rowsOf = (w: Wod): number => (w.mode === 'emom' ? Math.ceil(w.count! / w.moves.length) : w.mode === 'amrap' ? 1 : w.rounds || 1)
 
-/** The dose a movement is really asked for: its reps move when the bell there is is not the one asked for. */
-export function realDose(c: LoadCtx, d: Dose, fixed: boolean): { n: number; w: number; guess: boolean } {
+/** The dose a movement is really asked for: its reps move when the bell there is is not the one asked for. `kg`: a benchmark's own weight. */
+export function realDose(c: LoadCtx, d: Dose, fixed: boolean, kg: number | null = null): { n: number; w: number; guess: boolean } {
   const m = MOVE[d.k]!
+  if (kg != null) return { n: d.n, w: kg, guess: false }
   const l = wodLoad(c, m.load)
   return { n: fixed || m.u !== 'reps' ? d.n : neat(m, Math.max(1, d.n * l.f)), w: l.w, guess: l.guess }
 }
 
-function slotFor(c: LoadCtx, d: Dose, sets: number, { fixed = false, sec = 0 } = {}): RoutineSlot {
+function slotFor(c: LoadCtx, d: Dose, sets: number, { fixed = false, sec = 0, kg = null as number | null } = {}): RoutineSlot {
   const m: Move = MOVE[d.k]!
-  const { n, w, guess } = realDose(c, d, fixed)
+  const { n, w, guess } = realDose(c, d, fixed, kg)
   const base: RoutineSlot = { id: m.id, sets, weight: w, ...(m.load ? {} : { bodyweight: true }) }
   const note = guess ? t('Start with the empty bar and add only what you can move without stopping.') : ''
   const withNote = note ? { note } : {}
@@ -77,14 +86,15 @@ export function sessionRoutine(s: Session, { id, name, minutes, c }: { id: strin
   }
   const wod = wodToday(s, c)
   const sets = rowsOf(wod)
-  group('wod', wodTitle(wod), wod.moves.map(d => {
-    const slot = slotFor(c, d, sets, { fixed: !!wod.scheme, sec: wod.mode === 'intervals' ? wod.work : 0 })
+  group('wod', wodTitle(wod), wod.moves.map((d, i) => {
+    const slot = slotFor(c, d, sets, { fixed: !!wod.scheme || !!wod.bench, kg: fixOf(c, wod, i), sec: wod.mode === 'intervals' ? wod.work : 0 })
     return wod.scheme && slot.mode === 'reps' ? { ...slot, pyramid: [...wod.scheme], sgScheme: true } : slot
   }), clockOf(wod))
   if (s.cool.length) group('cool', t('Cool-down'), s.cool.map(x => ({ id: x, mode: 'time', sets: 1, sec: Math.round((b.cool * 60) / s.cool.length / 5) * 5, weight: 0, bodyweight: true })), { mode: 'circuit', rounds: 1, gap: 0 })
   const notes = [
     softer ? t('Softer week after your break: {0}% less load and volume.', Math.round(c.ease * 100)) : s.deload ? t('Light week on purpose. Leave wanting more.') : '',
     !softer && !s.deload && c.cut > 0 ? t('Your last sessions were hard: {0}% less WOD.', c.cut) : '',
+    wod.bench ? t('Benchmark: keep the weights and the reps as they are, so the next one can be compared.') : '',
     s.swaps?.length ? t('Adapted: {0}', s.swaps.map(x => `${anyName(x.from)} → ${anyName(x.to)}`).join(', ')) : '',
   ].filter(Boolean)
   return {
@@ -124,9 +134,13 @@ export function trimWod(w: Wod, pct: number): Wod {
   }
   return { ...w, moves: w.moves.map(dose) }
 }
-/** The WOD as it is done today: softer after a break, or trimmed after hard sessions, never both. */
+/**
+ * The WOD as it is done today: softer after a break, or trimmed after hard sessions, never both. A
+ * benchmark is never trimmed, and one done softer is not a benchmark.
+ */
 export function wodToday(s: Session, c: LoadCtx): Wod {
-  if (c.ease > 0) return softWod(s.wod, Math.max(c.ease, s.deload ? 0 : c.cut / 100))
+  if (s.wod.bench && !(c.ease > 0)) return s.wod
+  if (c.ease > 0) return softWod(plain(s.wod), Math.max(c.ease, s.deload ? 0 : c.cut / 100))
   return s.deload ? s.wod : trimWod(s.wod, c.cut)
 }
 export const levelOf = (c: LoadCtx): number => lvl(c.a.level)

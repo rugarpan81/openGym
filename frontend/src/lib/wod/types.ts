@@ -44,6 +44,8 @@ export interface Prefs {
   backEase: number
   /** Ask what kit there is when a session starts. */
   askKit: boolean
+  /** A benchmark in the first and the last week of a cycle (bench.ts). */
+  tests: boolean
 }
 
 export type SessionType = 'strength' | 'gym' | 'oly' | 'engine' | 'mixed'
@@ -53,7 +55,7 @@ export type WodMode = 'amrap' | 'fortime' | 'emom' | 'intervals'
 export interface Dose { k: string; n: number }
 export interface Strength { k: string; sets: number; reps: number; /** % of the 1RM */ pct: number; rpe: number; last?: boolean }
 export interface SkillBlock { sk: Skill | null; sets: number; moves: Dose[] }
-export interface Wod { mode: WodMode; dom: Domain; moves: Dose[]; min: number; rounds?: number; cap?: number; every?: number; count?: number; work?: number; rest?: number; scheme?: number[] }
+export interface Wod { mode: WodMode; dom: Domain; moves: Dose[]; min: number; rounds?: number; cap?: number; every?: number; count?: number; work?: number; rest?: number; scheme?: number[]; /** The benchmark this is (bench.ts), and the weights it is frozen at, one per movement (null: as any WOD). */ bench?: string; fix?: { u: 'kg' | 'lb'; w: (number | null)[] } }
 export interface Session {
   type: SessionType
   warm: string[]
@@ -121,5 +123,9 @@ export interface WodState {
   past: PastCycle[]
   /** How each session went, by workout id. */
   feels: Record<string, Feel>
+  /** Which benchmark a cycle's workout was, by workout id. */
+  tests: Record<string, string>
+  /** Each benchmark as it was last done, to be done the same again. */
+  bench: Record<string, Wod>
 }
 export type WodDoc = State & { wod?: Partial<WodState> | null; body?: string; lang?: string }

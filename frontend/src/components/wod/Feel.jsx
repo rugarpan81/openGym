@@ -1,13 +1,15 @@
 // "How did it go?" after a session of a WOD cycle, one tap and never required, and what the app
 // proposes from the answers. What each answer moves is in lib/wod/adapt.ts.
 import { useStore } from '../../store/useStore.js'
-import { t } from '../../lib/i18n.js'
+import { t, tn } from '../../lib/i18n.js'
 import { fmtNum } from '../../lib/format.ts'
 import Icon from '../Icon.jsx'
 import { Button } from '../ui.jsx'
 import { wodOf, adaptNow, answerAsk, saveFeel, slotKey } from '../../lib/wod/cycle.ts'
 import { STEP } from '../../lib/wod/adapt.ts'
-import { liftName } from '../../lib/wod/names.ts'
+import { liftName, pick } from '../../lib/wod/names.ts'
+import { BENCH, attemptOf, attempts, beforeOf, gain } from '../../lib/wod/bench.ts'
+import { fmtClock } from '../../lib/circuit-copy.js'
 import './wod.css'
 
 const feels = () => [
@@ -33,8 +35,33 @@ export function FeelPicker({ wid }) {
   </div>
 }
 
+/** A benchmark's result: "12 rounds + 7", "9:42", "Time cap, 80% done". */
+export const scoreText = x => (x.mode === 'amrap' ? tn('{0} round', '{0} rounds', x.rounds) + (x.extra > 0 ? ' + ' + x.extra : '')
+  : x.sec != null ? fmtClock(x.sec) : t('Time cap, {0}% done', Math.floor(x.share * 100)))
+/** Against the same one before (lib/wod/bench.ts gain). */
+export function gainText(g) {
+  if (g.by === 0) return t('the same as last time')
+  if (g.in === 'way') return g.by > 0 ? t('better than last time') : t('less than last time')
+  const n = Math.abs(g.by)
+  return g.in === 'sec' ? (g.by > 0 ? t('{0} faster than last time', fmtClock(n)) : t('{0} slower than last time', fmtClock(n)))
+    : g.by > 0 ? tn('{0} rep more than last time', '{0} reps more than last time', n) : tn('{0} rep less than last time', '{0} reps less than last time', n)
+}
+/** A benchmark just finished, against the time before. The result alone is on the summary already. */
+function TestResult({ w }) {
+  const S = useStore(s => s.S)
+  const { tests } = wodOf(S)
+  const x = attemptOf(w, tests)
+  if (!x) return null
+  const was = beforeOf(attempts(S, tests), x)
+  if (!was) return null
+  return <p className="wod-note" data-wod-test><Icon name="flag" /><span><b>{pick(BENCH[x.k])}: {scoreText(x)}</b> · {gainText(gain(x, was))}</span></p>
+}
 /** The same on the summary of a workout just finished, when it was a cycle's. */
 export function WodFeel({ w }) {
+  if (!w) return null
+  return <><TestResult w={w} /><AskFeel w={w} /></>
+}
+function AskFeel({ w }) {
   const ours = [].concat(w?.routineIds ?? w?.routineId ?? []).some(id => String(id).startsWith('wod-'))
   return ours && w.id != null ? <FeelPicker wid={w.id} /> : null
 }

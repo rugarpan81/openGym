@@ -18,18 +18,19 @@ import { queueOf } from '../queue.ts'
 import { stopPass, startPass } from '../rotation.js'
 import { pauseProgramme, resumeProgramme } from '../programmes.js'
 import { t } from '../i18n-core.ts'
-import { RULES, adaptTo, generate, lighten, rerollWod, swapMove, unadapt, liftFits, mix } from './engine.ts'
+import { RULES, adaptTo, around, generate, lighten, rerollWod, swapMove, unadapt, liftFits, mix } from './engine.ts'
 import { loadCtx } from './load.ts'
 import type { LoadCtx } from './load.ts'
-import { sessionRoutine } from './routine.ts'
+import { sessionRoutine, realDose } from './routine.ts'
 import { NO_ADAPT, adaptOf, lightWeekSooner } from './adapt.ts'
 import type { Adapt } from './adapt.ts'
-import type { Athlete, Cycle, Feel, Goal, Kit, LogRow, PastCycle, Prefs, Session, Setup, WodDoc, WodState } from './types.ts'
+import { BENCH, TEST_ID, benchWod, canDo, entriesOf, weightOf } from './bench.ts'
+import type { Athlete, Cycle, Feel, Goal, Kit, LogRow, PastCycle, Prefs, Session, Setup, Wod, WodDoc, WodState } from './types.ts'
 
 const clone = <T>(v: T): T => (v == null ? v : JSON.parse(JSON.stringify(v)) as T)
 const LOG_MAX = 80
 const PAST_MAX = 30
-export const DEFAULT_PREFS: Prefs = { noLift: 'offer', maxHard: 6, backDays: 10, backEase: 20, askKit: true }
+export const DEFAULT_PREFS: Prefs = { noLift: 'offer', maxHard: 6, backDays: 10, backEase: 20, askKit: true, tests: true }
 export const DEFAULT_ATHLETE: Athlete = { level: 'beginner', skills: {}, avoid: [], zones: [], marks: {} }
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
@@ -46,7 +47,7 @@ export function wodOf(S: WodDoc | null | undefined): WodState {
     kit: { ...kit, items: Array.isArray(kit.items) ? kit.items : ['wall'], u: kit.u === 'lb' || kit.u === 'kg' ? kit.u : S?.unit === 'lb' ? 'lb' : 'kg' },
     kits: Array.isArray(w.kits) ? w.kits : [],
     prefs: {
-      noLift: p.noLift === 'adapt' || p.noLift === 'ask' ? p.noLift : 'offer', askKit: p.askKit !== false,
+      noLift: p.noLift === 'adapt' || p.noLift === 'ask' ? p.noLift : 'offer', askKit: p.askKit !== false, tests: p.tests !== false,
       maxHard: range(p.maxHard, 3, 8, 6), backDays: range(p.backDays, 7, 21, 10), backEase: range(p.backEase, 10, 30, 20),
     },
     athlete: {
@@ -57,6 +58,8 @@ export function wodOf(S: WodDoc | null | undefined): WodState {
     cycle: c && typeof c === 'object' && Array.isArray(c.plan) && c.plan[c.w] ? c : null,
     past: Array.isArray(w.past) ? w.past : [],
     feels: obj(w.feels) as Record<string, Feel>,
+    tests: obj(w.tests) as Record<string, string>,
+    bench: obj(w.bench) as Record<string, Wod>,
   }
 }
 /** Writes parts of S.wod, keeping whatever else is there. */
@@ -86,6 +89,58 @@ const log = (c: Cycle, row: Omit<LogRow, 'w'> & { w?: number }): void => { c.log
 const addDays = (iso: ISODate, n: number): ISODate => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const daysBetween = (a: ISODate, b: ISODate): number => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000)
 const ridsOf = (w: Workout): unknown[] => (Array.isArray(w.routineIds) ? w.routineIds : w.routineId ? [w.routineId] : [])
+
+/* ---------- the benchmarks ---------- */
+
+/** `x` with the reps and the weights it is done with now, kept from here on. A bar with no 1RM yet stays open. */
+function freeze(s: WodDoc, w: WodState, x: Wod): Wod {
+  if (!x.bench || x.fix) return x
+  const was = w.bench[x.bench]
+  // The same one as last time, in this cycle or an earlier one: with the same weights.
+  if (was?.fix && was.cap === x.cap && String(was.scheme || was.rounds) === String(x.scheme || x.rounds) && was.moves.length === x.moves.length
+    && was.moves.every((d, i) => d.k === x.moves[i]!.k) && canDo(was, w.athlete, w.kit)) return clone(was)
+  const c = loadCtx(s, w.athlete, w.kit)
+  const real = x.moves.map(d => realDose(c, d, !!x.scheme))
+  return { ...x, moves: x.moves.map((d, i) => ({ k: d.k, n: real[i]!.n })), fix: { u: s.unit === 'lb' ? 'lb' : 'kg', w: real.map(r => (r.guess ? null : r.w)) } }
+}
+/** The benchmarks of `c` still to be done, frozen. */
+function freezePlan(s: WodDoc, c: Cycle): void {
+  const w = wodOf(s)
+  c.plan.forEach((week, i) => week.forEach((x, j) => { if (x.wod.bench && !c.state[slotKey(i, j)]) week[j] = { ...x, wod: freeze(s, w, x.wod) } }))
+}
+/** A benchmark just done: what it was, and the next one at the weights that were really used. */
+function noteTest(s: WodDoc, c: Cycle, i: number, x: Workout): void {
+  const wod = c.plan[c.w]![i]!.wod
+  if (!wod.bench || c.ease || x.id == null) return
+  const w = wodOf(s)
+  const list = entriesOf(x, wod.mode)
+  const u = s.unit === 'lb' ? 'lb' : 'kg'
+  const used = wod.moves.map((_, j) => { const e = list[j]; return (e && weightOf(e)) ?? wod.fix?.w[j] ?? null })
+  const now: Wod = { ...wod, fix: { u, w: used } }
+  saveWod(s, { tests: { ...w.tests, [String(x.id)]: wod.bench }, bench: { ...w.bench, [wod.bench]: now } })
+  c.plan.forEach((week, k) => { if (k > c.w) week.forEach((y, j) => { if (y.wod.bench === wod.bench) week[j] = { ...y, wod: clone(now) } }) })
+}
+/** The benchmark `k` as it would be done now: the same as last time while it can be, unless `anew`. */
+export function benchNow(s: WodDoc, k: string, anew = false): Wod | null {
+  const w = wodOf(s)
+  const was = w.bench[k]
+  if (!anew && was && canDo(was, w.athlete, w.kit)) return was
+  const x = BENCH[k] && benchWod(BENCH[k]!, w.athlete, w.kit)
+  return x ? freeze(s, { ...w, bench: {} }, x) : null
+}
+/** Writes the benchmark `k` as a routine of its own, to be started by hand. Its id, or null when it cannot be done. */
+export function benchRoutine(s: WodDoc, k: string, anew = false, today: ISODate = todayISO()): string | null {
+  const w = wodOf(s)
+  const wod = benchNow(s, k, anew)
+  if (!wod) return null
+  const id = TEST_ID + k
+  const setup = setupFor(w, { goal: 'general', weeks: 4, days: 3, minutes: 60, seed: 1 })
+  const session: Session = { type: 'mixed', ...around({ wod }, setup, 1), wod }
+  const r = sessionRoutine(session, { id, name: t('Benchmark'), minutes: 60, c: loadCtx(s, w.athlete, w.kit, 0, today) })
+  s.routines = [...s.routines.filter(x => x.id !== id), r]
+  saveWod(s, { bench: { ...w.bench, [k]: wod } })
+  return id
+}
 
 /* ---------- the week on Home ---------- */
 
@@ -151,6 +206,7 @@ export function startCycle(s: WodDoc, draft: Cycle, today: ISODate = todayISO(),
   // Started late in the week: the first one runs through the next, or it would be over in two days.
   const day = daysBetween(weekKey(today, ws), today)
   c.weekOf = day >= 3 ? addDays(weekKey(today, ws), 7) : weekKey(today, ws)
+  freezePlan(s, c)
   saveWod(s, { cycle: c, last: { goal: c.goal, weeks: c.weeks, days: c.days, minutes: c.minutes } })
   writeWeek(s, today, today)
 }
@@ -279,7 +335,9 @@ export function syncCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now
   const ws = weekStartOf(s)
   const gapBefore = daysBetween(lastTrained(s, c, today), today)
   const was = adaptNow(s, w)
-  for (const { i, w: x } of doneNow(s, c)) c.state[slotKey(c.w, i)] = { st: 'done', d: x.d || today, ...(x.id != null ? { wid: x.id as string } : {}), ...(c.ease ? { soft: true } : {}) }
+  const ticked = doneNow(s, c)
+  for (const { i, w: x } of ticked) c.state[slotKey(c.w, i)] = { st: 'done', d: x.d || today, ...(x.id != null ? { wid: x.id as string } : {}), ...(c.ease ? { soft: true } : {}) }
+  for (const { i, w: x } of ticked) noteTest(s, c, i, x)
   const learnt = noteAdapt(c, was, adaptNow(s, { ...w, cycle: c }), today)
   const cal = weekKey(today, ws)
   if (!openSlots(c).length) {
@@ -369,6 +427,16 @@ export function lightWeek(s: WodDoc, today: ISODate = todayISO()): void {
   saveWod(s, { cycle: c })
   writeWeek(s, today)
 }
+/** The benchmark what is left of the running cycle is written with: its own, a new one (undefined) or none (null). */
+function testLeft(w: WodState): Wod | null | undefined {
+  const c = w.cycle!
+  // Written before there were any.
+  if (!(c.v >= 2)) return null
+  const own = c.plan[c.weeks - 1]?.map(x => x.base?.wod || x.wod).find(x => x.bench)
+  if (own && canDo(own, w.athlete, w.kit)) return clone(own)
+  const first = c.plan[0]!.some((_, i) => { const st = c.state[slotKey(0, i)]; return st?.wid != null && !!w.tests[String(st.wid)] })
+  return first ? null : undefined
+}
 /**
  * The setup changed (days, minutes, kit, skills, a sore knee): what is still to come is written
  * again. What was done stays as it was, and so does the week in the cycle. False when the new limits
@@ -378,7 +446,7 @@ export function replan(s: WodDoc, change: { days?: number; minutes?: number; goa
   const w = wodOf(s)
   if (!w.cycle) return false
   const c = { ...clone(w.cycle), ...change }
-  const plan = generate(setupFor(w, c))
+  const plan = generate(setupFor(w, c), testLeft(w))
   if (!plan) return false
   // Every slot keeps its number, so the log and the finished workouts still find theirs: what is
   // done stays, what is open takes the new plan's, and a slot the shorter week has no room for goes.
@@ -390,6 +458,7 @@ export function replan(s: WodDoc, change: { days?: number; minutes?: number; goa
   for (let i = fresh.length; i < size; i++) if (!settled.includes(i)) c.state[slotKey(c.w, i)] = { st: 'skip', d: today }
   c.plan = [...c.plan.slice(0, c.w), week, ...plan.slice(c.w + 1)]
   c.order = [...c.order.filter(i => i < size), ...week.map((_, i) => i).filter(i => !c.order.includes(i))]
+  freezePlan(s, c)
   log(c, { d: today, k: 'replan' })
   saveWod(s, { cycle: c })
   if (!openSlots(c).length) syncCycle(s, today)

@@ -11,13 +11,16 @@
 //   the cycle    strength climbs week by week (WAVE), with a light week before `maxHard` runs out
 //   the WOD      time domains take turns, a mode is not used twice in a row, and movements are
 //                scored against what the last sessions used, so a pattern or a pair does not repeat
+//   the tests    the same benchmark in the first and the last week (bench.ts), on days without a
+//                heavy lift where the week has them
 //   the clock    every block has a budget (BUDGET) that adds up to less than the minutes asked for
 import type { Athlete, Domain, Dose, Goal, Kit, Session, SessionType, Setup, SkillBlock, Strength, Wod, WodMode } from './types.ts'
 import { MOVES, MOVE, LIFTS, LIFT, SKILLS, WARM, COOL, blocked, hasKit, lvl, skillOf } from './moves.ts'
 import type { Family, LiftDef, Move, Pattern } from './moves.ts'
+import { hasBell, pickBench, plain } from './bench.ts'
 
 /** Raised when the same setup would give another cycle. A running cycle keeps the one it was written with. */
-export const RULES = 1
+export const RULES = 2
 export const WEEKS = [4, 6, 8, 12]
 export const DAYS = [2, 3, 4, 5, 6]
 export const MINUTES = [30, 45, 60, 75]
@@ -204,7 +207,7 @@ const SCHEME_BY: number[][][] = [
   [[21, 15, 9], [21, 15, 9], [15, 12, 9, 6], [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]],
 ]
 
-export interface WodCtx { setup: Setup; type: SessionType; budget: number; dom: Domain; used: Used; tired: Pattern[]; seed: number; light?: boolean; ban?: string[]; avoidMode?: WodMode; /** The WOD is the whole session: at least this long. */ floor?: number; /** The strength lift's exercise: never in the same day's WOD. */ liftId?: string }
+export interface WodCtx { setup: Setup; type: SessionType; budget: number; dom: Domain; used: Used; tired: Pattern[]; seed: number; light?: boolean; ban?: string[]; avoidMode?: WodMode; /** The mode of the session after this one, when it is known. */ before?: WodMode; /** The WOD is the whole session: at least this long. */ floor?: number; /** The strength lift's exercise: never in the same day's WOD. */ liftId?: string }
 
 /** One WOD inside `budget` minutes, or null when the athlete's limits leave nothing to build it from. */
 export function buildWod(c: WodCtx): Wod | null {
@@ -217,7 +220,7 @@ export function buildWod(c: WodCtx): Wod | null {
   target = Math.max(4, Math.round(target))
   const modes: WodMode[] = c.dom === 'short' ? ['fortime', 'amrap', 'intervals', 'fortime'] : c.dom === 'medium' ? ['amrap', 'fortime', 'emom', 'fortime'] : ['amrap', 'emom', 'fortime', 'intervals']
   const avoid = c.avoidMode || c.used.mode
-  const open = modes.filter(m => m !== avoid)
+  const open = modes.filter(m => m !== avoid && m !== c.before)
   const mode = (open.length ? open : modes)[Math.floor(rand() * (open.length || modes.length))]!
   const scheme = mode === 'fortime' && c.dom !== 'long' && rand() < (c.floor ? 0.35 : 0.6) ? SCHEME_BY[level]![Math.floor(rand() * SCHEME_BY[level]!.length)]! : null
   let n = c.dom === 'short' ? 2 : c.dom === 'medium' ? (rand() < 0.35 ? 2 : 3) : (rand() < 0.5 ? 3 : 4)
@@ -319,7 +322,7 @@ function buildOly(setup: Setup, turn: number, wave: { reps: number; pct: number 
 const patternsOf = (s: Pick<Session, 'strength' | 'skill' | 'wod'>): Pattern[] => [...new Set([
   ...(s.strength ? PAT_OF[LIFT[s.strength.k]!.fam] : []), ...(s.skill?.moves || []).map(d => MOVE[d.k]!.p), ...s.wod.moves.map(d => MOVE[d.k]!.p),
 ])]
-function around(s: Pick<Session, 'strength' | 'skill' | 'wod'>, setup: Setup, seed: number): { warm: string[]; cool: string[] } {
+export function around(s: Pick<Session, 'strength' | 'skill' | 'wod'>, setup: Setup, seed: number): { warm: string[]; cool: string[] } {
   const rand = rng(seed)
   const pats = patternsOf(s)
   // An exercise is in a session once: what the WOD does is not its own warm-up.
@@ -334,22 +337,30 @@ function around(s: Pick<Session, 'strength' | 'skill' | 'wod'>, setup: Setup, se
 /* ---------- a session ---------- */
 interface Counters { lift: number; skill: number; oly: number; turn: Record<string, number>; fam: Record<string, number> }
 
-function buildSession(setup: Setup, type: SessionType, w: number, s: number, wave: ReturnType<typeof waveAt>, light: boolean, lastWeek: boolean, used: Used, c: Counters): Session | null {
+function buildSession(setup: Setup, type: SessionType, w: number, s: number, wave: ReturnType<typeof waveAt>, light: boolean, lastWeek: boolean, used: Used, c: Counters, { test, before }: { test?: Wod; before?: WodMode } = {}): Session | null {
   const level = lvl(setup.athlete.level)
   const b = budgetOf(setup.minutes)
   const out: Partial<Session> = { type }
+  const testIds = (test?.moves || []).map(d => MOVE[d.k]!.id)
   if (b.a > 0 && type === 'strength') {
     const turns = LIFT_TURNS[setup.goal]
     for (let i = 0; i < turns.length && !out.strength; i++) {
       const fam = turns[(c.lift + i) % turns.length]!
-      const lift = pickLift(fam, setup.athlete, setup.kit, Math.floor((c.fam[fam] || 0) / 2))
+      const lift = pickLift(fam, setup.athlete, setup.kit, Math.floor((c.fam[fam] || 0) / 2), LIFTS.filter(l => testIds.includes(l.id)).map(l => l.k))
       if (!lift) continue
       c.fam[fam] = (c.fam[fam] || 0) + 1
       c.lift += i + 1
       out.strength = strengthFor(lift, wave, level, light, lastWeek, b.a)
     }
-  } else if (b.a > 0 && type === 'oly') out.skill = buildOly(setup, c.oly++, wave, b.a, light) || undefined
+  } else if (test) { /* no skill work before a test */ }
+  else if (b.a > 0 && type === 'oly') out.skill = buildOly(setup, c.oly++, wave, b.a, light) || undefined
   else if (b.a > 0 && type === 'gym') out.skill = buildSkill(setup, c.skill++, b.a, light) || undefined
+  // Test day: warm, do it, go home. Nothing before it but the lift of a week made of nothing else.
+  if (test) {
+    const body = { ...(out.strength ? { strength: out.strength } : {}), wod: { ...test, moves: test.moves.map(d => ({ ...d })) } }
+    const rim = around(body, setup, mix(setup.seed, w, s, 99))
+    return { type, warm: rim.warm, ...body, cool: rim.cool }
+  }
   const alone = !out.strength && !out.skill
   const doms = TURN[type]
   const at = (c.turn[type] = (c.turn[type] || 0) + 1) - 1
@@ -361,7 +372,7 @@ function buildSession(setup: Setup, type: SessionType, w: number, s: number, wav
   if (dom === 'long' && budget < 18) dom = 'medium'
   if (dom === 'medium' && budget < 10) dom = 'short'
   const tired = out.strength ? PAT_OF[LIFT[out.strength.k]!.fam] : []
-  const wod = buildWod({ setup, type, budget, dom, used, tired, seed: mix(setup.seed, w, s, 0), light, floor: alone ? Math.floor(b.long * 0.6) : 0, liftId: out.strength && LIFT[out.strength.k]!.id, ban: (out.skill?.moves || []).map(d => d.k) })
+  const wod = buildWod({ setup, type, budget, dom, used, tired, seed: mix(setup.seed, w, s, 0), light, before, floor: alone ? Math.floor(b.long * 0.6) : 0, liftId: out.strength && LIFT[out.strength.k]!.id, ban: (out.skill?.moves || []).map(d => d.k) })
   if (!wod) return null
   // An exercise belongs to one block: twice in a routine it would share one history entry's target.
   const ids = new Set(wod.moves.map(d => MOVE[d.k]!.id))
@@ -404,17 +415,43 @@ export function strengthFor(lift: LiftDef, wave: { sets: number; reps: number; p
   return st
 }
 
-/** The whole cycle, week by week, or null when the limits given leave nothing to program. */
-export function generate(setup: Setup): Session[][] | null {
+/**
+ * Where a cycle's benchmark goes, in its first and its last week, and the minutes it has there. Both
+ * on a day without heavy strength, of the same type if there is one, or both after the lift: one
+ * fresh and one tired would say nothing.
+ */
+export function testSlots(setup: Pick<Setup, 'goal' | 'days' | 'weeks' | 'minutes'>): { first: number; last: number; budget: number } | null {
+  const a = weekTypes(setup.goal, setup.days, 0), z = weekTypes(setup.goal, setup.days, setup.weeks - 1)
+  const b = budgetOf(setup.minutes)
+  const free: SessionType[] = ['engine', 'mixed', 'gym', 'oly']
+  for (const x of free) if (a.includes(x) && z.includes(x)) return { first: a.indexOf(x), last: z.indexOf(x), budget: b.long }
+  const first = a.findIndex(x => free.includes(x)), last = z.findIndex(x => free.includes(x))
+  if (first >= 0 && last >= 0) return { first, last, budget: b.long }
+  const f = a.indexOf('strength'), l = z.indexOf('strength')
+  return f >= 0 && l >= 0 ? { first: f, last: l, budget: b.wod } : null
+}
+
+/**
+ * The whole cycle, week by week, or null when the limits given leave nothing to program. `keep` is
+ * the benchmark of a cycle already running, null for none; without it one is picked.
+ */
+export function generate(setup: Setup, keep?: Wod | null): Session[][] | null {
+  const at = setup.prefs.tests === false || keep === null ? null : testSlots(setup)
+  const picked = at && (keep || pickBench(setup.athlete, setup.kit, setup.goal, at.budget, rng(mix(setup.seed, 77))))
+  const test = picked && wodMax(picked) <= at.budget ? picked : null
+  const testAt = (w: number, s: number): boolean => !!test && !!at && ((w === 0 && s === at.first) || (w === setup.weeks - 1 && s === at.last))
   const light = deloadWeeks(setup.weeks, setup.prefs.maxHard)
   const used = newUsed()
+  if (test) used.combos.add(comboOf(test.moves))
   const c: Counters = { lift: 0, skill: 0, oly: 0, turn: {}, fam: {} }
   const plan: Session[][] = []
   for (let w = 0; w < setup.weeks; w++) {
     const wave = waveAt(w, setup.weeks, light)
     const week: Session[] = []
-    for (const [s, type] of weekTypes(setup.goal, setup.days, w).entries()) {
-      const session = buildSession(setup, type, w, s, wave, light.includes(w), w === setup.weeks - 1, used, c)
+    const types = weekTypes(setup.goal, setup.days, w)
+    for (const [s, type] of types.entries()) {
+      const next = s + 1 < types.length ? testAt(w, s + 1) : testAt(w + 1, 0)
+      const session = buildSession(setup, type, w, s, wave, light.includes(w), w === setup.weeks - 1, used, c, { ...(testAt(w, s) ? { test: test! } : {}), ...(next ? { before: test!.mode } : {}) })
       if (!session) return null
       markUsed(used, session)
       week.push(session)
@@ -488,7 +525,7 @@ export function swapMove(s: Session, i: number, to: string, setup: Setup): Sessi
   const m = MOVE[to]
   if (!d || !m) return s
   const level = lvl(setup.athlete.level)
-  return { ...s, wod: { ...s.wod, moves: s.wod.moves.map((x, j) => (j === i ? swapDose(x, m, s.wod, level) : x)) }, swaps: [...(s.swaps || []), { from: d.k, to }] }
+  return { ...s, wod: { ...plain(s.wod), moves: s.wod.moves.map((x, j) => (j === i ? swapDose(x, m, s.wod, level) : x)) }, swaps: [...(s.swaps || []), { from: d.k, to }] }
 }
 
 /** Whether today's kit does the session's strength work. */
@@ -525,6 +562,8 @@ export function adaptTo(s: Session, kit: Kit, setup: Setup): Session {
     swaps.push({ from: d.k, to: to.k }); keep.push(to.k)
     return swapDose(d, to, base.wod, level)
   }).filter((d): d is Dose => !!d)
+  // Another movement, or a bell it was not frozen with: today it is a WOD like any other.
+  if (out.wod.bench && (out.wod.moves.length !== moves.length || out.wod.moves.some((d, i) => d.k !== moves[i]!.k || !hasBell(base.wod, i, kit)))) out.wod = plain(out.wod)
   if (base.skill) {
     const inWod = new Set(out.wod.moves.map(d => MOVE[d.k]!.id))
     const list: Dose[] = []
@@ -550,7 +589,7 @@ export const unadapt = (s: Session): Session => (s.base ? { ...s.base } : s)
 export function lighten(s: Session): Session {
   if (s.deload) return s
   const cut = (n: number) => Math.max(1, Math.round(n * 0.7))
-  const wod: Wod = { ...s.wod }
+  const wod: Wod = plain(s.wod)
   if (wod.mode === 'amrap') { wod.cap = Math.max(240, cut(wod.cap! / 60) * 60); wod.min = wod.cap / 60 }
   else if (wod.mode === 'emom') { wod.count = Math.max(wod.moves.length, cut(wod.count! / wod.moves.length) * wod.moves.length); wod.min = wod.count }
   else if (wod.scheme) { wod.scheme = wod.scheme.slice(1).length > 1 ? wod.scheme.slice(1) : wod.scheme; wod.rounds = wod.scheme.length; wod.moves = wod.moves.map(d => ({ k: d.k, n: wod.scheme![0]! })); wod.min = Math.max(1, cut(wod.min)) }

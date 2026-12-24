@@ -74,10 +74,10 @@ describe('the cycle', () => {
       }
     }
   }, 60000)
-  it('does not repeat itself: with a full box no two WODs of a cycle share their movements', () => {
+  it('does not repeat itself: with a full box no two WODs of a cycle share their movements, its benchmark apart', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const s = flat(generate(setup({ weeks: 12, days: 5, seed, athlete: athlete({ level: 'rx', skills: ALL_OK }) })))
-      const combos = s.map(x => x.wod.moves.map(d => d.k).sort().join('+'))
+      const combos = s.slice(0, -5).concat(s.slice(-5).filter(x => !x.wod.bench)).map(x => x.wod.moves.map(d => d.k).sort().join('+'))
       expect(new Set(combos).size).toBe(combos.length)
       for (let i = 1; i < s.length; i++) expect(s[i]!.wod.mode).not.toBe(s[i - 1]!.wod.mode)
     }
@@ -124,7 +124,7 @@ describe('changing a session', () => {
       for (const d of a.wod.moves) expect(hasKit(home, MOVE[d.k]!.need), d.k).toBe(true)
       for (const [i, d] of s.wod.moves.entries()) if (!blocked(MOVE[d.k]!, athlete({ skills: ALL_OK }), home)) expect(a.wod.moves.map(x => x.k)).toContain(d.k), expect(i).toBeGreaterThanOrEqual(0)
       expect(a.wod.moves.length).toBe(s.wod.moves.length)
-      expect({ ...a.wod, moves: 0 }).toEqual({ ...s.wod, moves: 0 })
+      expect({ ...a.wod, moves: 0, bench: 0 }).toEqual({ ...s.wod, moves: 0, bench: 0 })
       if (a.strength && s.strength) expect(LIFT[a.strength.k]!.fam).toBe(LIFT[s.strength.k]!.fam)
       const ids = [...a.wod.moves, ...(a.skill?.moves || [])].map(d => MOVE[d.k]!.id)
       expect(new Set(ids).size).toBe(ids.length)

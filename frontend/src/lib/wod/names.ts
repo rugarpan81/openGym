@@ -2,6 +2,7 @@
 // language shows the English ones a box writes on its whiteboard anyway.
 import { getLang, t } from '../i18n-core.ts'
 import { MOVE, LIFT, SKILLS, WARM, COOL } from './moves.ts'
+import { BENCH, asNamed } from './bench.ts'
 import type { Dose, Goal, KitKey, Level, Session, SessionType, Skill, Wod, Zone, Lift } from './types.ts'
 
 const es = (): boolean => getLang() === 'es' || getLang().startsWith('es-')
@@ -25,11 +26,15 @@ export const markName = (l: Lift): string => ({ backsquat: t('Back squat'), fron
 
 /** "12", "400 m", "40 s" */
 export const doseText = (d: Dose): string => { const u = MOVE[d.k]?.u; return u === 'm' ? `${d.n} m` : u === 'sec' ? `${d.n} s` : String(d.n) }
-/** "AMRAP 12 min", "21-15-9 for time, 9 min cap" */
-export function wodTitle(w: Wod): string {
+/** "Cindy", or "Cindy, adapted" when it was made to fit. */
+export const benchName = (w: Wod): string => { const n = pick(BENCH[w.bench || ''], w.bench); return asNamed(w) || w.bench === 'base' || w.bench === 'bells' || w.bench === 'row' ? n : t('{0}, adapted', n) }
+/** "AMRAP 12 min", "21-15-9 for time, 9 min cap", with a benchmark's name before it. */
+export const wodTitle = (w: Wod): string => (w.bench ? `${benchName(w)} · ${clockTitle(w)}` : clockTitle(w))
+export function clockTitle(w: Wod): string {
   if (w.mode === 'amrap') return t('AMRAP {0} min', Math.round(w.cap! / 60))
   if (w.mode === 'emom') return t('EMOM {0} min', w.count)
   if (w.mode === 'intervals') return w.work === 20 && w.rest === 10 ? t('Tabata, {0} min', w.min) : t('Intervals {0}/{1}, {2} min', w.work, w.rest, w.min)
+  if (!w.scheme && w.rounds === 1) return t('For Time')
   return w.scheme ? t('For time: {0}', w.scheme.join('-')) : t('For time: {0} rounds', w.rounds)
 }
 /** The one line a session is called by. */
