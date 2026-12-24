@@ -15,8 +15,9 @@ import { strengthLoad } from '../../lib/wod/load.ts'
 import { realDose, fixOf, wodToday } from '../../lib/wod/routine.ts'
 import { moveName, liftName, anyName, drillName, typeName, wodTitle, sessionTitle, doseText, skillName, kitName } from '../../lib/wod/names.ts'
 import { fmtClock } from '../../lib/circuit-copy.js'
-import { kitTodaySheet } from './KitEditor.jsx'
+import { kitTodaySheet, kitLabel } from './KitEditor.jsx'
 import { FeelPicker } from './Feel.jsx'
+import { ExName, paceText, termsOf, wodHelpSheet } from './Help.jsx'
 import './wod.css'
 
 const S0 = () => useStore.getState().S
@@ -41,15 +42,16 @@ export function Whiteboard({ S, session, ctx, onSwap }) {
     : w.mode === 'emom' ? (w.moves.length > 1 ? t('A new movement every minute, in turn') : t('Every minute on the minute'))
     : t('{0} s work, {1} s rest, in turn, {2} rounds', w.work, w.rest, w.rounds)
   return <div className="wod-board">
-    <h4>{wodTitle(w)}</h4>
-    <p className="sub">{sub}</p>
+    <div className="wod-top"><h4>{wodTitle(w)}</h4>
+      <button type="button" className="iconbtn" aria-label={t('What the words mean')} aria-haspopup="dialog" onClick={() => wodHelpSheet(termsOf(w))}><Icon name="help" /></button></div>
+    <p className="sub">{sub}. {paceText(w)}</p>
     {w.moves.map((d, i) => {
       const r = realDose(ctx, d, fixed || !!w.bench, fixOf(ctx, w, i))
       const load = loadText(S, d.k, r.w)
       const n = w.mode === 'intervals' ? '' : w.scheme && MOVE[d.k].u === 'reps' ? w.scheme.join('-') : doseText({ k: d.k, n: r.n })
       return <div className="wod-line" key={d.k + i} style={n && n.length <= 7 ? undefined : { gridTemplateColumns: '1fr auto' }}>
         {n && n.length <= 7 && <span className="wod-n">{n}</span>}
-        <span>{moveName(d.k)}{load && <span className="wod-w">{load}{r.guess ? ' · ' + t('to start with') : ''}</span>}</span>
+        <span><ExName id={MOVE[d.k].id}>{moveName(d.k)}</ExName>{load && <span className="wod-w">{load}{r.guess ? ' · ' + t('to start with') : ''}</span>}</span>
         {onSwap ? <button type="button" className="iconbtn" aria-label={t('Change {0}', moveName(d.k))} onClick={() => onSwap(i)}><Icon name="swap" /></button> : <span />}
       </div>
     })}
@@ -104,6 +106,8 @@ function swapSheet(i, at) {
   })
 }
 
+const Drills = ({ ids }) => ids.map(id => <span className="wod-drill" key={id}><ExName id={id}>{drillName(id)}</ExName></span>)
+
 function SessionSheet({ i: first, close, open }) {
   const S = useStore(s => s.S)
   const w = wodOf(S)
@@ -127,23 +131,19 @@ function SessionSheet({ i: first, close, open }) {
     <p className="small muted" style={{ margin: '0 0 12px' }}>{[t('Week {0}, day {1}', c.w + 1, at + 1), t('about {0} min', min), session.deload ? t('light') : ''].filter(Boolean).join(' · ')}</p>
     {(c.ease || 0) > 0 && !state && <p className="wod-note"><Icon name="info" /><span>{t('Softer week after your break: {0}% less load and volume.', c.ease)}</span></p>}
     {!(c.ease > 0) && !session.deload && !state && ctx.cut > 0 && <p className="wod-note"><Icon name="info" /><span>{t('Your last sessions were hard: {0}% less WOD.', ctx.cut)}</span></p>}
-    {!state && <div className="sect-b" style={{ marginBottom: 12 }}>
-      <button type="button" className="lrow tap" onClick={() => askKit(first, j => { close(); open(j) })}>
-        <span className="lrow-i"><Icon name="dumbbell" /></span>
-        <span className="lrow-m"><span className="lrow-t">{session.kit ? t('With what you have today') : t('I have something else today')}</span>
-          <span className="lrow-s">{kit.items.length ? kit.items.map(kitName).join(', ') : t('Nothing, just me')}</span></span>
-        <Icon name="chevronRight" className="lrow-c" />
-      </button>
-    </div>}
+    {!state && <button type="button" className={'wod-kit' + (session.kit ? ' on' : '')} aria-haspopup="dialog" onClick={() => askKit(first, j => { close(); open(j) })}>
+      <Icon name="dumbbell" /><span>{t('Today I have:')} <b>{kitLabel(S, kit)}</b></span><Icon name="chevronDown" className="wod-kit-c" />
+    </button>}
     {session.kit && session.swaps?.length > 0 && <p className="wod-note"><Icon name="swap" /><span>{session.swaps.map(x => `${anyName(x.from)} → ${anyName(x.to)}`).join(' · ')}</span></p>}
     {!state && wodToday(session, ctx).bench && <p className="wod-note"><Icon name="flag" /><span>{c.w === 0 ? t('Benchmark: you do it again in the last week, exactly the same, to see what changed. Change anything in it and it is not compared.') : t('Benchmark: exactly as you did it before. Change anything in it and it is not compared.')}</span></p>}
     <Whiteboard S={S} session={session} ctx={ctx} onSwap={state ? null : k => swapSheet(first, k)} />
     <div className="sect-b">
-      <div className="wod-blk"><b>{t('Warm-up')}</b><span>{session.warm.map(drillName).join(', ')}</span></div>
-      {session.strength && <div className="wod-blk"><b>{t('Strength')}</b><span>{strengthText(S, session, ctx)}</span></div>}
+      <div className="wod-blk"><b>{t('Warm-up')}</b><span><Drills ids={session.warm} /><small>{t('Wakes up the joints and muscles you are about to use.')}</small></span></div>
+      {session.strength && <div className="wod-blk"><b>{t('Strength')}</b><span><ExName id={LIFT[session.strength.k].id}>{strengthText(S, session, ctx)}</ExName><small>{t('What makes you stronger. Rest well between sets and stop if your form goes.')}</small></span></div>}
       {session.skill && <div className="wod-blk"><b>{session.skill.sk ? t('Technique') : t('Accessory')}</b><span>{session.skill.sk && skillName(session.skill.sk) + '. '}
-        {session.skill.sets} × {session.skill.moves.map(d => { const r = realDose(ctx, d, false); return `${doseText({ k: d.k, n: r.n })} ${moveName(d.k)}${r.w > 0 ? ` (${kg(S, r.w)})` : ''}` }).join(' + ')}</span></div>}
-      <div className="wod-blk"><b>{t('Cool-down')}</b><span>{session.cool.map(drillName).join(', ') || t('Easy walk and breathe')}</span></div>
+        {session.skill.sets} × {session.skill.moves.map((d, i) => { const r = realDose(ctx, d, false); return <span key={d.k + i}>{i > 0 && ' + '}{doseText({ k: d.k, n: r.n })} <ExName id={MOVE[d.k].id}>{moveName(d.k)}</ExName>{r.w > 0 && ` (${kg(S, r.w)})`}</span> })}
+        <small>{session.skill.sk ? t('Practice before you are tired. Clean reps count, not speed.') : t('Work the WOD does not cover, to keep the body even.')}</small></span></div>}
+      <div className="wod-blk"><b>{t('Cool-down')}</b><span>{session.cool.length ? <Drills ids={session.cool} /> : t('Easy walk and breathe')}<small>{t('Brings your pulse down and loosens what you worked.')}</small></span></div>
     </div>
     {!state ? <div className="wod-acts">
       <Button variant="primary" icon="play" disabled={!!S.active} onClick={start}>{t('Start session')}</Button>

@@ -155,7 +155,7 @@ export function GlanceIsland ({ view, pill, live, now = Date.now(), stillSrc }) 
   return <div className="gl-island-wrap" aria-hidden="true">
     <span className="gl-cap">{t('While you use other apps')}</span>
     <div className="gl-pill">
-      <span className="gl-pill-side">{stillSrc ? <Still src={stillSrc} size={24} /> : <BrandMark height={11} />}</span>
+      <span className="gl-pill-side">{stillSrc ? <Still src={stillSrc} size={24} /> : <BrandMark height={18} />}</span>
       <span className="gl-cam" />
       <span className="gl-pill-side end"><bdi>{timed ? clockValue(view.clock, now) : pill}</bdi></span>
     </div>
@@ -197,7 +197,7 @@ export function GlanceNotification ({ view, live, now = Date.now(), stillSrc }) 
   const acts = resting ? [t('Pause'), '+ 15s', t('Skip')] : view.buttons.map(k => (k === 'restAdd' ? '+15 s' : k === 'pause' && view.paused ? st.tl?.['a.resume'] : k === 'effort' && st.cur?.tv?.effort ? st.cur.tv.effort : btnLabel(k, st.tl, live.attributes.labels)))
   return <div className="gl-android" aria-hidden="true">
     <div className="gl-and-head">
-      <Icon name="dumbbell" /><span>openGym</span>
+      <Icon name="dumbbell" /><span>openGym WOD</span>
       {view.clock && <span className="gl-and-clock">{clockValue(view.clock, now)}</span>}
     </div>
     <div className="gl-and-body">

@@ -154,9 +154,11 @@ describe('Settings — reset everything', () => {
 })
 
 describe('Settings — footer', () => {
-  it('links the source code to its home on GitHub, on About & updates', () => {
+  it('links this version’s source code, and the openGym it is built on, on About & updates', () => {
     act(() => root.render(<Settings page="about" />))
     const link = [...host.querySelectorAll('a')].find(a => a.textContent === 'Source code')
-    expect(link.getAttribute('href')).toBe('https://github.com/DuarteSantos8/openGym')
+    expect(link.getAttribute('href')).toBe('https://github.com/rugarpan81/openGym/tree/wod')
+    const from = [...host.querySelectorAll('a')].find(a => a.textContent === 'Based on openGym, by Duarte Santos')
+    expect(from.getAttribute('href')).toBe('https://github.com/DuarteSantos8/openGym')
   })
 })

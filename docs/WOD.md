@@ -18,6 +18,9 @@ nivel y el tiempo de cada persona. Todo son reglas, sin conexión y sin IA.
 | `frontend/src/lib/wod/routine.ts` | Convierte una sesión en una rutina normal de openGym |
 | `frontend/src/views/Wod.jsx`, `WodProgress.jsx`, `components/wod/` | Pantallas |
 | `frontend/src/locales-wod/es.js` | Textos en español (las claves son el texto en inglés) |
+| `frontend/src/locales-wod/exercises-es.js` | Descripción y pasos en español de los ejercicios que el catálogo solo tiene en inglés |
+| `frontend/src/components/wod/Help.jsx` | Glosario (AMRAP, RPE, 1RM…) y para qué sirve cada bloque |
+| `frontend/src/lib/wod/source.ts` | Enlaces al código de esta versión y al openGym original |
 | `frontend/src/lib/circuit.js` | Reloj de openGym, con el modo nuevo `fortime` |
 
 Los datos viven en una sola clave del perfil, `S.wod`. Las sesiones de la semana son rutinas
@@ -104,7 +107,10 @@ gimnástico, `W` con carga), material necesario (**todo** lo de la lista), segun
 repeticiones por ronda (principiante, escalado, Rx), zonas que carga y opciones: peso objetivo,
 habilidad que exige (`sk`) y si vale para un 21-15-9 (`sch`).
 
-Después: `cd frontend && npx vitest run src/lib/wod`. Las pruebas comprueban que el ejercicio existe
+Añade también su descripción y, si el catálogo no los tiene en español, sus pasos en
+`locales-wod/exercises-es.js`.
+
+Después: `cd frontend && npx vitest run src/lib/wod`. Las pruebas comprueban que el ejercicio existe, que se explica en español
 y que cientos de combinaciones siguen dando ciclos válidos.
 
 ## La app de Android

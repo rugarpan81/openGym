@@ -21,6 +21,7 @@ import { whyText } from '../components/wod/Next.jsx'
 import KitEditor from '../components/wod/KitEditor.jsx'
 import { wodSessionSheet } from '../components/wod/SessionSheet.jsx'
 import { WodAsks } from '../components/wod/Feel.jsx'
+import { wodHelpSheet } from '../components/wod/Help.jsx'
 import '../components/wod/wod.css'
 
 const GOALS = ['general', 'strength', 'endurance', 'gymnastics']
@@ -31,6 +32,8 @@ const goalHint = g => ({
   endurance: t('Longer WODs, with enough strength to keep what you have.'),
   gymnastics: t('Pull-ups, handstands, toes-to-bar: skill work most days.'),
 }[g])
+
+const HelpRow = ({ focus }) => <Row icon="help" title={t('What the words mean')} subtitle="AMRAP, EMOM, RPE, 1RM, Rx…" accessory="chevron" onClick={() => wodHelpSheet(focus)} />
 
 function Head({ title, sub, back, right }) {
   const nav = useNavigate()
@@ -70,6 +73,7 @@ function AthleteAsk({ w, update }) {
   return <>
     <Section title={t('Your level')} footer={t('Sets the reps and the weights. What you can do is asked movement by movement below.')}>
       <div className="wod-pad"><Segmented value={a.level} onChange={level => setA({ level })} options={LEVELS.map(v => ({ value: v, label: levelName(v) }))} /></div>
+      <HelpRow focus={['scaled', 'rx']} />
     </Section>
     <Section title={t('What you can do')} footer={t('A movement you do not have is never in a WOD. What you are learning gets its own practice time.')}>
       {shown.map(s => <div className="wod-skill" key={s.sk}><span id={'sk-' + s.sk}>{pick(s)}</span>
@@ -234,7 +238,8 @@ export default function WodCycle() {
     <Head title="WOD" sub={t('Cycles written for your kit, your level and your time.')} back="/plan" />
     <div className="wod-acts" style={{ marginBottom: 22 }}><Button variant="primary" onClick={() => nav('/plan/wod/new')}>{t('Make my cycle')}</Button></div>
     <Section><Row icon="chartLine" title={t('My progress')} subtitle={t('Benchmarks, 1RMs and how the weeks went')} accessory="chevron" onClick={() => nav('/plan/wod/progress')} />
-      <Row icon="gear" title={t('My WOD profile')} subtitle={t('Kit, level, limits and settings')} accessory="chevron" onClick={() => nav('/plan/wod/me')} /></Section>
+      <Row icon="gear" title={t('My WOD profile')} subtitle={t('Kit, level, limits and settings')} accessory="chevron" onClick={() => nav('/plan/wod/me')} />
+      <HelpRow /></Section>
     {past}
   </div>
   const p = progressOf(c)
@@ -273,7 +278,7 @@ export default function WodCycle() {
       return <Row key={i} icon={st === 'done' ? 'checkCircle' : st ? 'skipForward' : s.strength || s.type === 'oly' ? 'barbell' : s.type === 'engine' ? 'figureRun' : 'kettlebell'} iconTint={st === 'done' ? 'var(--green)' : st ? 'var(--label-dim)' : undefined}
         title={sessionTitle(st ? s : { ...s, wod: wodToday(s, ctx) })} subtitle={[t('Day {0}', at + 1), typeName(s.type), st === 'done' ? t('done') : st ? t('left out') : s.wod.moves.map(d => moveName(d.k)).join(', ')].join(' · ')} accessory="chevron" onClick={() => wodSessionSheet(i)} />
     })}</Section>
-    <Section><Row icon="chartLine" title={t('My progress')} subtitle={t('Benchmarks, 1RMs and how the weeks went')} accessory="chevron" onClick={() => nav('/plan/wod/progress')} /></Section>
+    <Section><Row icon="chartLine" title={t('My progress')} subtitle={t('Benchmarks, 1RMs and how the weeks went')} accessory="chevron" onClick={() => nav('/plan/wod/progress')} /><HelpRow /></Section>
     {c.w + 1 < c.weeks && <Section title={t('Coming up')} footer={t('The weights are set when each week starts, from what you have lifted by then.')}><WeekList plan={c.plan.slice(c.w + 1)} from={c.w + 1} /></Section>}
     {c.log.length > 0 && <Section title={t('What changed')}><details className="wod-week"><summary><span>{tn('{0} change', '{0} changes', c.log.length)}</span><Icon name="chevronDown" /></summary>
       <ol>{[...c.log].reverse().map((r, i) => <li key={i}>{fmtDate(r.d)} · {t('Week {0}', r.w + 1)}: {LOG_TEXT[r.k]?.(r)}</li>)}</ol></details></Section>}

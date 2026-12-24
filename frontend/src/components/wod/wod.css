@@ -56,3 +56,23 @@
 .wod-ask{margin:12px 0;padding:12px 14px;border-radius:var(--r-card);background:var(--surface-3)}
 .wod-ask .wod-note{margin:0 0 10px;color:var(--label)}
 @media (prefers-reduced-motion:reduce){.wod-week summary .icn{transition:none}}
+/* Today's kit: one pill, tinted when it is not the usual one. */
+.wod-kit{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:44px;margin:0 0 12px;padding:0 14px;border:0;border-radius:999px;background:var(--surface-3);color:var(--label-2);font:inherit;font-size:var(--fs-subhead);text-align:start;cursor:pointer}
+.wod-kit>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wod-kit b{font-weight:600;color:var(--label)}
+.wod-kit .icn{flex:none}
+.wod-kit-c{font-size:.875rem;color:var(--label-dim)}
+.wod-kit.on{background:var(--surface-3);background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.wod-kit.on b,.wod-kit.on>.icn:first-child{color:var(--acc-ink)}
+.wod-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.wod-top h4{padding-top:9px}
+/* A name that opens its exercise: the dotted line says so, the padding makes it easy to hit. */
+.wod-ex{display:inline;padding:8px 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:start;cursor:pointer;text-decoration:underline dotted var(--label-dim);text-underline-offset:4px}
+.wod-line .wod-ex{padding:12px 0}
+.wod-line .wod-ex:not(:last-child){padding-bottom:3px}
+.wod-line .wod-w{padding-bottom:8px}
+.wod-drill{display:block;line-height:1.4}
+.wod-drill:first-child .wod-ex{padding-top:0}
+.wod-blk>span{line-height:1.75}
+.wod-blk small{display:block;margin-top:2px;color:var(--label-2);font-size:var(--fs-footnote);line-height:1.4}
+.wod-term{margin:0;padding:0 14px 14px;font-size:var(--fs-subhead);line-height:1.5;color:var(--label-2)}

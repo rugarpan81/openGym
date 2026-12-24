@@ -1,7 +1,7 @@
 // What there is to train with, as chips, and the weights that matter: the bells and the bar. Used
 // for the usual kit (views/Wod.jsx) and for "I have this today" (KitTodaySheet).
 import { useState } from 'react'
-import { t } from '../../lib/i18n.js'
+import { t, tn } from '../../lib/i18n.js'
 import { useUI } from '../../store/useUI.js'
 import { useStore } from '../../store/useStore.js'
 import { KIT_KEYS, kitFromEquipment } from '../../lib/wod/moves.ts'
@@ -56,6 +56,10 @@ export function kitPresets(S) {
   ]
 }
 
+/** A kit in two words: the name of the one it is, or how much there is in it. */
+const itemsKey = kit => JSON.stringify(kit.items.slice().sort())
+export const kitLabel = (S, kit) => kitPresets(S).find(p => itemsKey(p.kit) === itemsKey(kit))?.name || (kit.items.length ? tn('{0} item', '{0} items', kit.items.length) : t('Nothing, just me'))
+
 function KitToday({ start, onDone, close }) {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
@@ -63,7 +67,7 @@ function KitToday({ start, onDone, close }) {
   const [ver, setVer] = useState(0)
   const [name, setName] = useState('')
   const presets = kitPresets(S)
-  const same = JSON.stringify(kit.items.slice().sort())
+  const same = itemsKey(kit)
   const save = () => {
     update(s => { const w = wodOf(s); s.wod = { ...(s.wod || {}), kits: [...w.kits, { id: 'k' + Date.now().toString(36), name: name.trim().slice(0, 30), kit }].slice(-12) } })
     setName('')
@@ -72,7 +76,7 @@ function KitToday({ start, onDone, close }) {
   return <>
     <h3>{t('What do you have today?')}</h3>
     <p className="small muted" style={{ margin: '0 0 12px' }}>{t('Only this session changes. The rest of the cycle stays as it is.')}</p>
-    <div className="chips fit" style={{ marginBottom: 12 }}>{presets.map(p => <button key={p.id} type="button" className={'chip nocap' + (JSON.stringify(p.kit.items.slice().sort()) === same ? ' on' : '')}
+    <div className="chips fit" style={{ marginBottom: 12 }}>{presets.map(p => <button key={p.id} type="button" className={'chip nocap' + (itemsKey(p.kit) === same ? ' on' : '')}
       onClick={() => { setKit(p.kit); setVer(v => v + 1) }}>{p.name}</button>)}</div>
     <div className="sect-b"><KitEditor key={ver} kit={kit} onChange={setKit} idBase="today" /></div>
     <div className="row" style={{ gap: 8, margin: '12px 0 0' }}>
