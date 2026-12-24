@@ -20,8 +20,11 @@ import { pauseProgramme, resumeProgramme } from '../programmes.js'
 import { t } from '../i18n-core.ts'
 import { RULES, adaptTo, generate, lighten, rerollWod, swapMove, unadapt, liftFits, mix } from './engine.ts'
 import { loadCtx } from './load.ts'
+import type { LoadCtx } from './load.ts'
 import { sessionRoutine } from './routine.ts'
-import type { Athlete, Cycle, Goal, Kit, LogRow, PastCycle, Prefs, Session, Setup, WodDoc, WodState } from './types.ts'
+import { NO_ADAPT, adaptOf, lightWeekSooner } from './adapt.ts'
+import type { Adapt } from './adapt.ts'
+import type { Athlete, Cycle, Feel, Goal, Kit, LogRow, PastCycle, Prefs, Session, Setup, WodDoc, WodState } from './types.ts'
 
 const clone = <T>(v: T): T => (v == null ? v : JSON.parse(JSON.stringify(v)) as T)
 const LOG_MAX = 80
@@ -53,6 +56,7 @@ export function wodOf(S: WodDoc | null | undefined): WodState {
     ...(w.last ? { last: w.last } : {}),
     cycle: c && typeof c === 'object' && Array.isArray(c.plan) && c.plan[c.w] ? c : null,
     past: Array.isArray(w.past) ? w.past : [],
+    feels: obj(w.feels) as Record<string, Feel>,
   }
 }
 /** Writes parts of S.wod, keeping whatever else is there. */
@@ -71,6 +75,11 @@ export function slotOfRoutine(S: WodDoc, id: unknown): { w: number; s: number } 
 }
 /** This week's sessions still to do, in order. */
 export const openSlots = (c: Cycle): number[] => c.order.filter(s => !c.state[slotKey(c.w, s)])
+/** What the running cycle has learnt from its sessions (adapt.ts). */
+export function adaptNow(S: WodDoc, w: WodState = wodOf(S)): Adapt { return w.cycle ? adaptOf(S, w.cycle, w.feels, w.athlete) : NO_ADAPT }
+/** Everything a session's weights and reps are worked out with. */
+export const cycleCtx = (S: WodDoc, w: WodState, kit: Kit, today: ISODate = todayISO(), now: Adapt = adaptNow(S, w)): LoadCtx =>
+  loadCtx(S, w.athlete, kit, w.cycle?.ease || 0, today, now)
 export const hasStrength = (s: Session | undefined): boolean => !!s?.strength
 
 const log = (c: Cycle, row: Omit<LogRow, 'w'> & { w?: number }): void => { c.log = [...c.log, { w: c.w, ...row }].slice(-LOG_MAX) }
@@ -86,6 +95,7 @@ export function writeWeek(s: WodDoc, today: ISODate = todayISO(), startsOn?: ISO
   const c = w.cycle
   if (!c) return
   const week = c.plan[c.w]!
+  const learnt = adaptNow(s, w)
   const mine = new Map<string, Routine>()
   c.order.forEach((i, at) => {
     const id = routineIdOf(c, c.w, i)
@@ -95,7 +105,7 @@ export function writeWeek(s: WodDoc, today: ISODate = todayISO(), startsOn?: ISO
     if (st === 'skip') return
     if (st && old) { mine.set(id, old); return }
     const session = week[i]!
-    const ctx = loadCtx(s, w.athlete, session.kit || w.kit, c.ease || 0, today)
+    const ctx = cycleCtx(s, w, session.kit || w.kit, today, learnt)
     mine.set(id, sessionRoutine(session, { id, name: t('W{0} D{1}', c.w + 1, at + 1), minutes: c.minutes, c: ctx }))
   })
   const others = s.routines.filter(r => !String(r.id).startsWith(`wod-${c.id}-`))
@@ -167,6 +177,58 @@ export function endCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now(
   return past
 }
 
+/* ---------- how it went ---------- */
+
+/** Notes on `c` what changed between two readings, one line per lift and day. True when something did. */
+function noteAdapt(c: Cycle, was: Adapt, now: Adapt, today: ISODate): boolean {
+  let moved = false
+  const row = (k: 'load' | 'vol', key: string, v: number): void => {
+    moved = true
+    c.log = c.log.filter(r => !(r.d === today && r.k === k && String(r.t).split(':')[0] === key))
+    log(c, { d: today, k, t: `${key}:${v}` })
+  }
+  for (const k of new Set([...Object.keys(was.tune), ...Object.keys(now.tune)])) if ((was.tune[k] || 0) !== (now.tune[k] || 0)) row('load', k, now.tune[k] || 0)
+  if (was.cut !== now.cut) row('vol', 'wod', now.cut)
+  return moved
+}
+/** "How did it go?" for a workout, or null to take it back. What is still to come this week follows. */
+export function saveFeel(s: WodDoc, wid: string | number, v: Feel | null, today: ISODate = todayISO()): void {
+  const w = wodOf(s)
+  const was = adaptNow(s, w)
+  const feels = { ...w.feels }
+  if (v == null) delete feels[String(wid)]; else feels[String(wid)] = v
+  saveWod(s, { feels })
+  retune(s, was, today)
+}
+function retune(s: WodDoc, was: Adapt, today: ISODate): void {
+  const w = wodOf(s)
+  if (!w.cycle) return
+  const c = clone(w.cycle)
+  if (!noteAdapt(c, was, adaptNow(s, w), today)) return
+  saveWod(s, { cycle: c })
+  writeWeek(s, today)
+}
+/** A yes or a no to something the app proposed (adapt.ts Ask). */
+export function answerAsk(s: WodDoc, id: string, yes: boolean, today: ISODate = todayISO()): void {
+  const w = wodOf(s)
+  const was = adaptNow(s, w)
+  const ask = was.asks.find(x => x.id === id)
+  if (!w.cycle || !ask) return
+  const c = clone(w.cycle)
+  c.answers = { ...(c.answers || {}), [id]: yes ? 'yes' : 'no' }
+  if (yes && ask.kind === 'light') {
+    const plan = lightWeekSooner(c, w.prefs.maxHard)
+    if (plan) { c.plan = plan.map((week, i) => (i === c.w + 1 ? week.map(unadapt) : week)); c.order = c.plan[c.w]!.map((_, i) => i) }
+    else for (const i of openSlots(c)) c.plan[c.w]![i] = lighten(c.plan[c.w]![i]!)
+    log(c, { d: today, k: 'light' })
+    saveWod(s, { cycle: c })
+    writeWeek(s, today)
+    return
+  }
+  saveWod(s, { cycle: c })
+  retune(s, was, today)
+}
+
 /* ---------- moving on ---------- */
 
 const doneNow = (s: WodDoc, c: Cycle): { i: number; w: Workout }[] => openSlots(c).flatMap(i => {
@@ -216,7 +278,9 @@ export function syncCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now
   const c = clone(w.cycle)
   const ws = weekStartOf(s)
   const gapBefore = daysBetween(lastTrained(s, c, today), today)
-  for (const { i, w: x } of doneNow(s, c)) c.state[slotKey(c.w, i)] = { st: 'done', d: x.d || today, ...(x.id != null ? { wid: x.id as string } : {}) }
+  const was = adaptNow(s, w)
+  for (const { i, w: x } of doneNow(s, c)) c.state[slotKey(c.w, i)] = { st: 'done', d: x.d || today, ...(x.id != null ? { wid: x.id as string } : {}), ...(c.ease ? { soft: true } : {}) }
+  const learnt = noteAdapt(c, was, adaptNow(s, { ...w, cycle: c }), today)
   const cal = weekKey(today, ws)
   if (!openSlots(c).length) {
     // Finished: the next one is for the next calendar week (Home offers to start it now).
@@ -238,6 +302,7 @@ export function syncCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now
   saveWod(s, { cycle: c })
   if (!c.ease && gapBefore > w.prefs.backDays) { softStart(s, w.prefs.backEase, today); return }
   if (!isOurs(s, c)) writeWeek(s, today, today)
+  else if (learnt) writeWeek(s, today)
 }
 function softStart(s: WodDoc, ease: number, today: ISODate): void {
   const c = clone(wodOf(s).cycle!)
@@ -321,7 +386,7 @@ export function replan(s: WodDoc, change: { days?: number; minutes?: number; goa
   const fresh = plan[c.w]!
   const settled = old.map((_, i) => i).filter(i => c.state[slotKey(c.w, i)])
   const size = Math.max(fresh.length, ...settled.map(i => i + 1))
-  const week = Array.from({ length: size }, (_, i) => (settled.includes(i) ? old[i]! : fresh[i] || old[i]!))
+  const week = Array.from({ length: size }, (_, i) => (settled.includes(i) ? old[i]! : fresh[i] ? (old[i]?.deload ? lighten(fresh[i]!) : fresh[i]!) : old[i]!))
   for (let i = fresh.length; i < size; i++) if (!settled.includes(i)) c.state[slotKey(c.w, i)] = { st: 'skip', d: today }
   c.plan = [...c.plan.slice(0, c.w), week, ...plan.slice(c.w + 1)]
   c.order = [...c.order.filter(i => i < size), ...week.map((_, i) => i).filter(i => !c.order.includes(i))]

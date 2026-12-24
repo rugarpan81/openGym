@@ -8,14 +8,15 @@ import { fmtNum } from '../../lib/format.ts'
 import { menuSheet, confirmSheet, startFlow } from '../../sheets.jsx'
 import Icon from '../Icon.jsx'
 import { Button } from '../ui.jsx'
-import { wodOf, routineIdOf, slotKey, setTodayKit, changeWod, changeMove, skipSession, putFirst, liftElsewhere } from '../../lib/wod/cycle.ts'
+import { wodOf, routineIdOf, slotKey, setTodayKit, changeWod, changeMove, skipSession, putFirst, liftElsewhere, cycleCtx } from '../../lib/wod/cycle.ts'
 import { sessionMin, substitutes } from '../../lib/wod/engine.ts'
 import { MOVE, LIFT, lvl } from '../../lib/wod/moves.ts'
-import { loadCtx, strengthLoad } from '../../lib/wod/load.ts'
-import { realDose, softWod } from '../../lib/wod/routine.ts'
+import { strengthLoad } from '../../lib/wod/load.ts'
+import { realDose, wodToday } from '../../lib/wod/routine.ts'
 import { moveName, liftName, anyName, drillName, typeName, wodTitle, sessionTitle, doseText, skillName, kitName } from '../../lib/wod/names.ts'
 import { fmtClock } from '../../lib/circuit-copy.js'
 import { kitTodaySheet } from './KitEditor.jsx'
+import { FeelPicker } from './Feel.jsx'
 import './wod.css'
 
 const S0 = () => useStore.getState().S
@@ -33,7 +34,7 @@ const loadText = (S, k, w) => {
 
 /** The WOD as the whiteboard has it. `onSwap(i)` puts a swap button on every movement. */
 export function Whiteboard({ S, session, ctx, onSwap }) {
-  const w = ctx.ease > 0 ? softWod(session.wod, ctx.ease) : session.wod
+  const w = wodToday(session, ctx)
   const fixed = !!w.scheme || w.mode === 'intervals'
   const sub = w.mode === 'fortime' ? t('As fast as you can. Time cap {0}', fmtClock(w.cap))
     : w.mode === 'amrap' ? t('As many rounds as you can')
@@ -110,7 +111,7 @@ function SessionSheet({ i: first, close, open }) {
   const session = c?.plan[c.w]?.[first]
   if (!session) return <div className="empty">{t('This session is over.')}</div>
   const kit = session.kit || w.kit
-  const ctx = loadCtx(S, w.athlete, kit, c.ease || 0)
+  const ctx = cycleCtx(S, w, kit)
   const state = c.state[slotKey(c.w, first)]
   const at = c.order.indexOf(first)
   const level = lvl(w.athlete.level)
@@ -124,6 +125,7 @@ function SessionSheet({ i: first, close, open }) {
     <h3 style={{ marginBottom: 2 }}>{typeName(session.type)}</h3>
     <p className="small muted" style={{ margin: '0 0 12px' }}>{[t('Week {0}, day {1}', c.w + 1, at + 1), t('about {0} min', min), session.deload ? t('light') : ''].filter(Boolean).join(' · ')}</p>
     {(c.ease || 0) > 0 && !state && <p className="wod-note"><Icon name="info" /><span>{t('Softer week after your break: {0}% less load and volume.', c.ease)}</span></p>}
+    {!(c.ease > 0) && !session.deload && !state && ctx.cut > 0 && <p className="wod-note"><Icon name="info" /><span>{t('Your last sessions were hard: {0}% less WOD.', ctx.cut)}</span></p>}
     {!state && <div className="sect-b" style={{ marginBottom: 12 }}>
       <button type="button" className="lrow tap" onClick={() => askKit(first, j => { close(); open(j) })}>
         <span className="lrow-i"><Icon name="dumbbell" /></span>
@@ -149,7 +151,7 @@ function SessionSheet({ i: first, close, open }) {
         <Button variant="tinted" icon="skipForward" onClick={skip}>{t('Leave out')}</Button>
       </div>
       {session.kit && <Button variant="ghost" className="dim" onClick={() => update(s => { setTodayKit(s, first, null) })}>{t('Back to the planned session')}</Button>}
-    </div> : <div className="wod-acts"><p className="small muted" style={{ textAlign: 'center' }}>{state.st === 'done' ? t('Done. Nice work.') : t('Left out.')}</p></div>}
+    </div> : <div className="wod-acts">{state.st === 'done' && state.wid != null && <FeelPicker wid={state.wid} />}<p className="small muted" style={{ textAlign: 'center' }}>{state.st === 'done' ? t('Done. Nice work.') : t('Left out.')}</p></div>}
   </>
 }
 export const wodSessionSheet = i => {

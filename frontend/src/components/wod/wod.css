@@ -39,4 +39,11 @@
 .wod-week ol{margin:0;padding:0 14px 12px;list-style:none;font-size:var(--fs-subhead);line-height:1.45}
 .wod-week li{padding:5px 0;color:var(--label-2)}
 .wod-week li b{color:var(--label);font-weight:500;display:block}
+.wod-feel{text-align:start;margin:4px 0 14px}
+.wod-feels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 6px}
+.wod-feels .chip{min-height:44px;justify-content:center;padding-inline:4px}
+.wod-feels .chip:not(.on){background:var(--surface-3)}
+@media (max-width:359px){.wod-feels{grid-template-columns:1fr 1fr}}
+.wod-ask{margin:12px 0;padding:12px 14px;border-radius:var(--r-card);background:var(--surface-3)}
+.wod-ask .wod-note{margin:0 0 10px;color:var(--label)}
 @media (prefers-reduced-motion:reduce){.wod-week summary .icn{transition:none}}

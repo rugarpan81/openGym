@@ -68,14 +68,14 @@ export function sessionRoutine(s: Session, { id, name, minutes, c }: { id: strin
     ex.push({
       id: l.id, mode: 'reps', sets: st.sets, reps: st.reps, weight: st.w, restSec: restOf(s.strength), prog: 'off',
       warmupSets: l.on === 'bar' && st.how === 'pct' ? 3 : l.on === 'bw' || st.how === 'start' ? 0 : 1, ...(l.on === 'bw' ? { bodyweight: true } : {}),
-      note: s.strength.last && st.how === 'pct' ? why + ' ' + t('Last set: as many clean reps as you can, stopping one short of failure.') : why,
+      note: (st.moved ? (st.moved > 0 ? t('A little more than planned: last time it was easy.') : t('A little less than planned, after how last time went.')) + ' ' : '') + (s.strength.last && st.how === 'pct' ? why + ' ' + t('Last set: as many clean reps as you can, stopping one short of failure.') : why),
     })
   }
   if (s.skill) {
     const sets = softer ? Math.max(2, Math.round(s.skill.sets * (1 - c.ease))) : s.skill.sets
     group('skill', s.skill.sk ? t('Technique') : t('Accessory work'), s.skill.moves.map(d => slotFor(c, d, sets)), null, 45)
   }
-  const wod = softer ? softWod(s.wod, c.ease) : s.wod
+  const wod = wodToday(s, c)
   const sets = rowsOf(wod)
   group('wod', wodTitle(wod), wod.moves.map(d => {
     const slot = slotFor(c, d, sets, { fixed: !!wod.scheme, sec: wod.mode === 'intervals' ? wod.work : 0 })
@@ -84,6 +84,7 @@ export function sessionRoutine(s: Session, { id, name, minutes, c }: { id: strin
   if (s.cool.length) group('cool', t('Cool-down'), s.cool.map(x => ({ id: x, mode: 'time', sets: 1, sec: Math.round((b.cool * 60) / s.cool.length / 5) * 5, weight: 0, bodyweight: true })), { mode: 'circuit', rounds: 1, gap: 0 })
   const notes = [
     softer ? t('Softer week after your break: {0}% less load and volume.', Math.round(c.ease * 100)) : s.deload ? t('Light week on purpose. Leave wanting more.') : '',
+    !softer && !s.deload && c.cut > 0 ? t('Your last sessions were hard: {0}% less WOD.', c.cut) : '',
     s.swaps?.length ? t('Adapted: {0}', s.swaps.map(x => `${anyName(x.from)} → ${anyName(x.to)}`).join(', ')) : '',
   ].filter(Boolean)
   return {
@@ -102,5 +103,30 @@ export function softWod(w: Wod, ease: number): Wod {
     return { ...w, scheme, moves: w.moves.map(d => ({ k: d.k, n: MOVE[d.k]!.u === 'reps' ? scheme[0]! : d.n })) }
   }
   return { ...w, rounds: Math.max(1, Math.round(w.rounds! * f)) }
+}
+/**
+ * A WOD with at most `pct` % off, after hard sessions (adapt.ts): the same rounds with fewer reps
+ * where it has rounds, else a shorter clock. Never more off than asked for: a WOD too small to cut
+ * stays as it is.
+ */
+export function trimWod(w: Wod, pct: number): Wod {
+  if (!(pct > 0)) return w
+  const f = 1 - pct / 100
+  const up = (n: number, step = 1): number => Math.min(n, Math.ceil((n * f) / step - 1e-9) * step)
+  // Whole minutes and rounds: the nearest, unless that takes off more than a fifth.
+  const near = (n: number): number => { const r = Math.round(n * f); return r >= n * 0.8 ? r : r + 1 }
+  if (w.mode === 'amrap') return { ...w, cap: near(w.cap! / 60) * 60, min: near(w.cap! / 60) }
+  if (w.mode === 'intervals') { const rounds = near(w.rounds!); return { ...w, rounds, min: Math.ceil((rounds * w.moves.length * (w.work! + w.rest!)) / 60) } }
+  const dose = (d: Dose): Dose => { const m = MOVE[d.k]!; return { k: d.k, n: up(d.n, m.u === 'm' ? (m.p === 'mono' ? 50 : 5) : m.u === 'sec' ? 5 : 1) } }
+  if (w.scheme) {
+    const scheme = w.scheme.map(n => up(n))
+    return { ...w, scheme, moves: w.moves.map(d => (MOVE[d.k]!.u === 'reps' ? { k: d.k, n: scheme[0]! } : dose(d))) }
+  }
+  return { ...w, moves: w.moves.map(dose) }
+}
+/** The WOD as it is done today: softer after a break, or trimmed after hard sessions, never both. */
+export function wodToday(s: Session, c: LoadCtx): Wod {
+  if (c.ease > 0) return softWod(s.wod, Math.max(c.ease, s.deload ? 0 : c.cut / 100))
+  return s.deload ? s.wod : trimWod(s.wod, c.cut)
 }
 export const levelOf = (c: LoadCtx): number => lvl(c.a.level)

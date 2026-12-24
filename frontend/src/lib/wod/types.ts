@@ -79,8 +79,11 @@ export interface Setup {
   prefs: Prefs
   seed: number
 }
-export type SlotState = { st: 'done' | 'skip' | 'miss'; d: ISODate; wid?: string | number }
-export interface LogRow { d: ISODate; w: number; s?: number; k: 'kit' | 'wod' | 'move' | 'ease' | 'deload' | 'skip' | 'miss' | 'replan' | 'order'; t?: string }
+/** `soft`: done in a softer week after a break, so being easy says nothing (adapt.ts). */
+export type SlotState = { st: 'done' | 'skip' | 'miss'; d: ISODate; wid?: string | number; soft?: boolean }
+/** "How did it go?": 1 easy, 2 right, 3 hard, 4 too much. */
+export type Feel = 1 | 2 | 3 | 4
+export interface LogRow { d: ISODate; w: number; s?: number; k: 'kit' | 'wod' | 'move' | 'ease' | 'deload' | 'skip' | 'miss' | 'replan' | 'order' | 'load' | 'vol' | 'light'; t?: string }
 export interface Cycle {
   id: string
   /** The engine's rules this cycle was written with (RULES). */
@@ -101,6 +104,8 @@ export interface Cycle {
   order: number[]
   /** A softer week after a break: percent taken off. */
   ease?: number
+  /** What was answered to the app's proposals, by proposal (adapt.ts Ask id). */
+  answers?: Record<string, 'yes' | 'no'>
   log: LogRow[]
   saved: unknown
   endedOn?: ISODate
@@ -114,5 +119,7 @@ export interface WodState {
   last?: { goal: Goal; weeks: number; days: number; minutes: number }
   cycle: Cycle | null
   past: PastCycle[]
+  /** How each session went, by workout id. */
+  feels: Record<string, Feel>
 }
 export type WodDoc = State & { wod?: Partial<WodState> | null; body?: string; lang?: string }

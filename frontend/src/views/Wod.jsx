@@ -5,18 +5,20 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t, tn } from '../lib/i18n.js'
-import { fmtDate, todayISO } from '../lib/format.ts'
+import { fmtDate, fmtNum, todayISO } from '../lib/format.ts'
 import { queueOf } from '../lib/queue.ts'
 import { menuSheet, confirmSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, MultiSelectRow, NumberField, Row, Section, Segmented, SelectRow, Stepper, Switch } from '../components/ui.jsx'
-import { wodOf, saveWod, draftCycle, startCycle, endCycle, openSlots, progressOf, slotKey, startWeekNow, lightWeek, replan } from '../lib/wod/cycle.ts'
+import { wodOf, saveWod, draftCycle, startCycle, endCycle, openSlots, progressOf, slotKey, startWeekNow, lightWeek, replan, adaptNow, cycleCtx } from '../lib/wod/cycle.ts'
 import { WEEKS, DAYS, MINUTES } from '../lib/wod/engine.ts'
 import { MOVES, SKILLS, LEVELS } from '../lib/wod/moves.ts'
 import { MARKS } from '../lib/wod/load.ts'
-import { goalName, levelName, zoneName, moveName, markName, sessionTitle, typeName, pick, anyName } from '../lib/wod/names.ts'
+import { goalName, levelName, zoneName, moveName, markName, sessionTitle, typeName, pick, anyName, liftName } from '../lib/wod/names.ts'
+import { wodToday } from '../lib/wod/routine.ts'
 import KitEditor from '../components/wod/KitEditor.jsx'
 import { wodSessionSheet } from '../components/wod/SessionSheet.jsx'
+import { WodAsks } from '../components/wod/Feel.jsx'
 import '../components/wod/wod.css'
 
 const GOALS = ['general', 'strength', 'endurance', 'gymnastics']
@@ -192,7 +194,11 @@ export function WodMe() {
 const LOG_TEXT = {
   kit: r => t('Day {0} adapted to the kit of the day', r.s + 1), wod: r => t('Day {0}: another WOD', r.s + 1), move: r => t('Day {0}: {1} put in', r.s + 1, anyName(r.t)),
   ease: r => t('Softer week, {0}% less', r.t), deload: () => t('Light week by hand'), skip: r => t('Day {0} left out', r.s + 1), miss: r => t('Day {0} lost', r.s + 1), replan: () => t('Cycle written again'), order: () => t('Order changed'),
+  load: r => { const [k, n] = String(r.t).split(':'); return Number(n) ? t('{0}: {1}% on the plan', liftName(k), signed(n)) : t('{0}: back to the plan', liftName(k)) },
+  vol: r => { const n = Number(String(r.t).split(':')[1]); return n ? t('WODs {0}% shorter', n) : t('WODs back to the whole of it') },
+  light: () => t('Light week, after sessions that were too much'),
 }
+const signed = n => (Number(n) > 0 ? '+' : '−') + fmtNum(Math.abs(Number(n)))
 
 export default function WodCycle() {
   const nav = useNavigate()
@@ -210,6 +216,9 @@ export default function WodCycle() {
   </div>
   const p = progressOf(c)
   const open = openSlots(c)
+  const learnt = adaptNow(S, w)
+  const moved = Object.entries(learnt.tune)
+  const ctx = cycleCtx(S, w, w.kit, todayISO(), learnt)
   const waits = (queueOf(S)?.startsOn || '') > todayISO()
   const menu = () => menuSheet({
     title: t('WOD cycle'),
@@ -227,11 +236,14 @@ export default function WodCycle() {
     <div className="wod-bar" style={{ margin: '-6px 0 20px' }} aria-hidden="true"><i style={{ width: `${(p.done / p.total) * 100}%` }} /></div>
     {waits && <p className="wod-note"><Icon name="info" /><span>{t('Last week is done. The next one starts on Monday or when you say.')} <Button size="sm" variant="tinted" onClick={() => update(s => { startWeekNow(s) })}>{t('Start the next week now')}</Button></span></p>}
     {(c.ease || 0) > 0 && <p className="wod-note"><Icon name="info" /><span>{t('Softer week after your break: {0}% less load and volume.', c.ease)}</span></p>}
+    <WodAsks />
+    {(moved.length > 0 || learnt.cut > 0) && <p className="wod-note"><Icon name="chartLine" /><span>{t('From how it has gone:')} {[
+      ...moved.map(([k, n]) => `${liftName(k)} ${signed(n)}%`), learnt.cut > 0 && t('WODs {0}% shorter', learnt.cut)].filter(Boolean).join(', ')}</span></p>}
     <Section title={t('This week')}>{c.order.map((i, at) => {
       const s = c.plan[c.w][i]
       const st = c.state[slotKey(c.w, i)]?.st
       return <Row key={i} icon={st === 'done' ? 'checkCircle' : st ? 'skipForward' : s.strength || s.type === 'oly' ? 'barbell' : s.type === 'engine' ? 'figureRun' : 'kettlebell'} iconTint={st === 'done' ? 'var(--green)' : st ? 'var(--label-dim)' : undefined}
-        title={sessionTitle(s)} subtitle={[t('Day {0}', at + 1), typeName(s.type), st === 'done' ? t('done') : st ? t('left out') : s.wod.moves.map(d => moveName(d.k)).join(', ')].join(' · ')} accessory="chevron" onClick={() => wodSessionSheet(i)} />
+        title={sessionTitle(st ? s : { ...s, wod: wodToday(s, ctx) })} subtitle={[t('Day {0}', at + 1), typeName(s.type), st === 'done' ? t('done') : st ? t('left out') : s.wod.moves.map(d => moveName(d.k)).join(', ')].join(' · ')} accessory="chevron" onClick={() => wodSessionSheet(i)} />
     })}</Section>
     {c.w + 1 < c.weeks && <Section title={t('Coming up')} footer={t('The weights are set when each week starts, from what you have lifted by then.')}><WeekList plan={c.plan.slice(c.w + 1)} from={c.w + 1} /></Section>}
     {c.log.length > 0 && <Section title={t('What changed')}><details className="wod-week"><summary><span>{tn('{0} change', '{0} changes', c.log.length)}</span><Icon name="chevronDown" /></summary>

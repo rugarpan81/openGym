@@ -7,9 +7,11 @@ import { todayISO } from '../../lib/format.ts'
 import { queueOf } from '../../lib/queue.ts'
 import Icon from '../Icon.jsx'
 import { Button } from '../ui.jsx'
-import { wodOf, openSlots, progressOf, startWeekNow } from '../../lib/wod/cycle.ts'
+import { wodOf, openSlots, progressOf, startWeekNow, cycleCtx } from '../../lib/wod/cycle.ts'
 import { goalName, sessionTitle } from '../../lib/wod/names.ts'
+import { wodToday } from '../../lib/wod/routine.ts'
 import { wodSessionSheet } from './SessionSheet.jsx'
+import { WodAsks } from './Feel.jsx'
 import './wod.css'
 
 export default function WodCard() {
@@ -31,6 +33,8 @@ export default function WodCard() {
   }
   const open = openSlots(c)
   const next = open[0]
+  // By the name its routine has below: a WOD trimmed today is called by what is left of it.
+  const titleOf = s => sessionTitle({ ...s, wod: wodToday(s, cycleCtx(S, w, s.kit || w.kit)) })
   const p = progressOf(c)
   const waits = (queueOf(S)?.startsOn || today) > today
   return <div className="card" data-wod-card>
@@ -41,9 +45,10 @@ export default function WodCard() {
       <Icon name="chevronRight" className="chev" />
     </button>
     <div className="wod-bar" role="img" aria-label={t('{0} of {1} sessions done', p.done, p.total)}><i style={{ width: `${(p.done / p.total) * 100}%` }} /></div>
+    {!S.active && <WodAsks />}
     {!S.active && next != null && <div className="wod-acts">
       {waits ? <Button variant="tinted" onClick={() => update(s => { startWeekNow(s) })}>{t('Start the next week now')}</Button>
-        : <Button variant="primary" icon="play" onClick={() => wodSessionSheet(next)}>{sessionTitle(c.plan[c.w][next])}</Button>}
+        : <Button variant="primary" icon="play" onClick={() => wodSessionSheet(next)}>{titleOf(c.plan[c.w][next])}</Button>}
     </div>}
   </div>
 }

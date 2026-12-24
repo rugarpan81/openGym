@@ -11,6 +11,7 @@ nivel y el tiempo de cada persona. Todo son reglas, sin conexión y sin IA.
 | `frontend/src/lib/wod/engine.ts` | El motor: semanas, fuerza, WOD, tiempos, sustituciones |
 | `frontend/src/lib/wod/load.ts` | Los kilos: 1RM, material disponible, regreso tras un parón |
 | `frontend/src/lib/wod/cycle.ts` | El ciclo en marcha: empezar, avanzar, omitir, recalcular, terminar |
+| `frontend/src/lib/wod/adapt.ts` | Lo que el ciclo aprende de cómo han ido las sesiones |
 | `frontend/src/lib/wod/routine.ts` | Convierte una sesión en una rutina normal de openGym |
 | `frontend/src/views/Wod.jsx`, `components/wod/` | Pantallas |
 | `frontend/src/locales-wod/es.js` | Textos en español (las claves son el texto en inglés) |
@@ -35,6 +36,24 @@ sin saber nada de ciclos.
 - **Ausencias.** Si en la semana se entrenó algo, lo que falta se descarta y se avanza. Si no se
   entrenó nada, el ciclo espera. Tras más de 10 días (ajustable), la semana es un 20 % más suave.
 - **Dos sesiones de fuerza perdidas seguidas:** la semana siguiente empieza por fuerza.
+
+## Adaptación (`adapt.ts`)
+
+Al terminar una sesión, la app pregunta cómo ha ido: fácil, bien, duro o demasiado. Es opcional. Las
+respuestas se guardan en `S.wod.feels`, por entrenamiento. Lo que se ajusta **no se guarda**: se
+calcula cada vez a partir del historial, así que corregir o borrar una sesión corrige el ajuste.
+
+- **Carga.** 2,5 % por sesión y levantamiento, hasta ±5 % sin preguntar y ±15 % como máximo por ciclo.
+  Mandan, por este orden: repeticiones falladas con el peso previsto, RPE o RIR de las series (1,5
+  puntos de diferencia con lo previsto) y la respuesta general. Si la sesión ya ha subido el 1RM, no se
+  suma nada. Las sesiones suaves no cuentan.
+- **Discos.** Hacia abajo se redondea a la baja. Hacia arriba, al peso más cercano que no pase del
+  límite: con barras muy ligeras puede no moverse.
+- **WOD.** 10 % menos tras dos sesiones duras seguidas y 20 % si las dos fueron demasiado. Vuelve a lo
+  previsto tras dos buenas. Nunca crece. No se suma al regreso tras un parón: vale el mayor de los dos.
+- **For Time sin terminar.** Cuenta como duro, o como demasiado con menos de dos tercios hechos.
+- **Semana suave.** Se propone si dos de las tres últimas sesiones fueron demasiado. Con la semana sin
+  empezar se adelanta la que estaba prevista; con la semana empezada, se aligera lo que queda.
 
 Los porcentajes, repeticiones y pesos de partida son valores razonables elegidos al escribir el
 motor. No los ha validado un entrenador.
