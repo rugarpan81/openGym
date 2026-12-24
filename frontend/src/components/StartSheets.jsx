@@ -20,7 +20,7 @@ import MiniBodyMap from './MiniBodyMap.jsx'
 import { Thumb } from './Media.jsx'
 import { activitySheet } from './ActivitySheet.jsx'
 import { recoverySheet } from './RecoverySheet.jsx'
-import { slotOfRoutine, wodOf } from '../lib/wod/cycle.ts'
+import { slotOfRoutine, wodOf, resumeCycle } from '../lib/wod/cycle.ts'
 import { wodSessionSheet } from './wod/SessionSheet.jsx'
 
 const ui = () => useUI.getState()
@@ -34,7 +34,7 @@ export function startOrPreview(routineIds) {
   // A session of a WOD cycle opens on itself, to say what kit there is today (lib/wod/cycle.ts).
   // What the last one did not get to is not carried over: a cycle never piles sessions up.
   const wod = ids.length === 1 ? slotOfRoutine(S(), ids[0]) : null
-  if (wod) { if (wodOf(S()).prefs.askKit) wodSessionSheet(wod.s); else startFlow(ids); return }
+  if (wod) { if (wodOf(S()).prefs.askKit) wodSessionSheet(wod.s); else { useStore.getState().update(s => { resumeCycle(s) }); startFlow(ids) } return }
   // #985: the last session ended before its routine did. Asked once per such session, then the
   // answer is remembered (S.leftoverSeen) and Start goes back to one tap.
   const left = ids.length ? leftoversBefore(S(), todayISO(), ids) : null

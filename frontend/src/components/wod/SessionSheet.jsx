@@ -8,7 +8,7 @@ import { fmtNum } from '../../lib/format.ts'
 import { menuSheet, confirmSheet, startFlow } from '../../sheets.jsx'
 import Icon from '../Icon.jsx'
 import { Button } from '../ui.jsx'
-import { wodOf, routineIdOf, slotKey, setTodayKit, changeWod, changeMove, skipSession, putFirst, liftElsewhere, cycleCtx } from '../../lib/wod/cycle.ts'
+import { wodOf, routineIdOf, slotKey, setTodayKit, changeWod, changeMove, skipSession, putFirst, liftElsewhere, cycleCtx, resumeCycle } from '../../lib/wod/cycle.ts'
 import { sessionMin, substitutes } from '../../lib/wod/engine.ts'
 import { MOVE, LIFT, lvl } from '../../lib/wod/moves.ts'
 import { strengthLoad } from '../../lib/wod/load.ts'
@@ -116,7 +116,8 @@ function SessionSheet({ i: first, close, open }) {
   const at = c.order.indexOf(first)
   const level = lvl(w.athlete.level)
   const min = Math.round(sessionMin(session, c.minutes, level))
-  const start = () => { close(); startFlow([routineIdOf(c, c.w, first)]) }
+  // Training one of its sessions ends a pause.
+  const start = () => { close(); if (c.paused) update(s => { resumeCycle(s) }); startFlow([routineIdOf(c, c.w, first)]) }
   const skip = () => confirmSheet({
     title: t('Leave this session out?'), message: t('It is not made up for later. The cycle goes on with the next one.'), confirmText: t('Leave it out'), danger: true,
     onConfirm: () => { close(); update(s => { skipSession(s, first) }) },
@@ -147,6 +148,7 @@ function SessionSheet({ i: first, close, open }) {
     {!state ? <div className="wod-acts">
       <Button variant="primary" icon="play" disabled={!!S.active} onClick={start}>{t('Start session')}</Button>
       {S.active && <p className="small muted" style={{ textAlign: 'center' }}>{t('Finish the current workout first.')}</p>}
+      {c.paused && <p className="small muted" style={{ textAlign: 'center' }}>{t('The cycle is paused. Starting this session goes on with it.')}</p>}
       <div className="wod-duo">
         <Button variant="tinted" icon="repeat" onClick={() => { let ok = false; update(s => { ok = changeWod(s, first) }); if (!ok) useUI.getState().toast(t('Nothing else fits your kit and your limits.')) }}>{t('Change WOD')}</Button>
         <Button variant="tinted" icon="skipForward" onClick={skip}>{t('Leave out')}</Button>

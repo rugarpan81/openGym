@@ -72,7 +72,7 @@ export function WodAsks() {
   const update = useStore(s => s.update)
   const w = wodOf(S)
   const c = w.cycle
-  if (!c) return null
+  if (!c || c.paused) return null
   const begun = c.plan[c.w].some((_, i) => c.state[slotKey(c.w, i)])
   return adaptNow(S, w).asks.map(a => {
     const light = a.kind === 'light'

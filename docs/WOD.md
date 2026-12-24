@@ -10,10 +10,11 @@ nivel y el tiempo de cada persona. Todo son reglas, sin conexión y sin IA.
 | `frontend/src/lib/wod/moves.ts` | Movimientos, levantamientos, técnica, calentamientos. **Aquí se añaden ejercicios.** |
 | `frontend/src/lib/wod/engine.ts` | El motor: semanas, fuerza, WOD, tiempos, sustituciones |
 | `frontend/src/lib/wod/load.ts` | Los kilos: 1RM, material disponible, regreso tras un parón |
-| `frontend/src/lib/wod/cycle.ts` | El ciclo en marcha: empezar, avanzar, omitir, recalcular, terminar |
+| `frontend/src/lib/wod/cycle.ts` | El ciclo en marcha: empezar, pausar, avanzar, omitir, recalcular, terminar |
 | `frontend/src/lib/wod/adapt.ts` | Lo que el ciclo aprende de cómo han ido las sesiones |
 | `frontend/src/lib/wod/bench.ts` | Los WOD de referencia y la comparación de resultados |
 | `frontend/src/lib/wod/progress.ts` | Los datos de la pantalla de evolución |
+| `frontend/src/lib/wod/next.ts` | Lo que el último ciclo recomienda para el siguiente |
 | `frontend/src/lib/wod/routine.ts` | Convierte una sesión en una rutina normal de openGym |
 | `frontend/src/views/Wod.jsx`, `WodProgress.jsx`, `components/wod/` | Pantallas |
 | `frontend/src/locales-wod/es.js` | Textos en español (las claves son el texto en inglés) |
@@ -71,6 +72,19 @@ objetivo y tiempo, y se puede apagar en el perfil WOD. Murph solo se hace a mano
   semana suave, impide comparar.
 - **Barra.** Solo se elige uno con barra si hay un 1RM escrito para cargarla.
 - **Ciclos antiguos.** Uno creado con las reglas 1 sigue sin WOD de referencia, aunque se recalcule.
+
+## Pausa y siguiente ciclo
+
+- **Pausa a mano** (`Cycle.paused`). La semana sale de Inicio y el calendario no cuenta. Al seguir, se
+  vuelve a la misma semana con las sesiones que quedaban. Si se sigue de jueves a domingo, esa semana
+  dura también la siguiente. El regreso suave depende de los días sin entrenar, no de los de pausa.
+- **Entrenar una sesión del ciclo termina la pausa.** Un plan propio hecho durante la pausa se aparta
+  al seguir y vuelve al terminar el ciclo.
+- **Siguiente ciclo** (`next.ts`). Se propone al crear uno nuevo, con su motivo, y nunca se aplica solo:
+  menos días con menos del 60 % de las sesiones hechas, o si más de la mitad fueron duras; un día más
+  si se hizo el 90 % y más de la mitad fueron fáciles; menos semanas si se dejó en la mitad o antes.
+  Si ya son pocos días, propone menos minutos, nunca menos de 45. Cuenta solo las sesiones que
+  llegaron a tocar, exige al menos cuatro y caduca a los 90 días.
 
 Los porcentajes, repeticiones y pesos de partida son valores razonables elegidos al escribir el
 motor. No los ha validado un entrenador.

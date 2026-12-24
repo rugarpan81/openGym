@@ -85,7 +85,7 @@ export interface Setup {
 export type SlotState = { st: 'done' | 'skip' | 'miss'; d: ISODate; wid?: string | number; soft?: boolean }
 /** "How did it go?": 1 easy, 2 right, 3 hard, 4 too much. */
 export type Feel = 1 | 2 | 3 | 4
-export interface LogRow { d: ISODate; w: number; s?: number; k: 'kit' | 'wod' | 'move' | 'ease' | 'deload' | 'skip' | 'miss' | 'replan' | 'order' | 'load' | 'vol' | 'light'; t?: string }
+export interface LogRow { d: ISODate; w: number; s?: number; k: 'kit' | 'wod' | 'move' | 'ease' | 'deload' | 'skip' | 'miss' | 'replan' | 'order' | 'load' | 'vol' | 'light' | 'pause' | 'resume'; t?: string }
 export interface Cycle {
   id: string
   /** The engine's rules this cycle was written with (RULES). */
@@ -106,13 +106,17 @@ export interface Cycle {
   order: number[]
   /** A softer week after a break: percent taken off. */
   ease?: number
+  /** Paused by hand since this day: nothing on Home, nothing lost. */
+  paused?: ISODate
   /** What was answered to the app's proposals, by proposal (adapt.ts Ask id). */
   answers?: Record<string, 'yes' | 'no'>
   log: LogRow[]
   saved: unknown
   endedOn?: ISODate
 }
-export interface PastCycle { id: string; goal: Goal; weeks: number; days: number; startedOn: ISODate; endedOn: ISODate; done: number; total: number }
+export interface PastCycle { id: string; goal: Goal; weeks: number; days: number; startedOn: ISODate; endedOn: ISODate; done: number; total: number
+  /** Sessions that came up and weeks that were run, fewer than planned in a cycle ended early. */
+  due?: number; ran?: number; minutes?: number }
 export interface WodState {
   kit: Kit
   kits: NamedKit[]

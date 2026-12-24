@@ -10,6 +10,9 @@
 // in it, what is left is dropped and the next week starts. When nothing was, the same week simply
 // moves on to the new calendar week. Two strength days lost in a row put strength first next week.
 //
+// PAUSED BY HAND it leaves Home and the calendar does not count. Going on again is the same week with
+// the same sessions left, softer when the break was a long one.
+//
 // YOUR OWN PLAN IS KEPT. Starting puts the weekdays, the loop and a running programme aside in
 // `cycle.saved`, and ending a cycle, on time or not, puts them back.
 import type { ISODate, State, Routine, Workout } from '../../types/model.ts'
@@ -165,6 +168,8 @@ export function writeWeek(s: WodDoc, today: ISODate = todayISO(), startsOn?: ISO
   })
   const others = s.routines.filter(r => !String(r.id).startsWith(`wod-${c.id}-`))
   s.routines = [...others, ...mine.values()]
+  // Paused: the sessions are kept up to date, and Home has none of them.
+  if (c.paused) return
   const q = s.queue as (State['queue'] & { wod?: string }) | null | undefined
   s.queue = {
     ids: [...mine.keys()], since: c.since, label: t('WOD, week {0} of {1}', c.w + 1, c.weeks), wod: c.id,
@@ -186,14 +191,14 @@ export function draftCycle(w: WodState, ask: { goal: Goal; weeks: number; days: 
   }
 }
 
-export function startCycle(s: WodDoc, draft: Cycle, today: ISODate = todayISO(), now = Date.now()): void {
-  if (wodOf(s).cycle) endCycle(s, today, now)
-  const ws = weekStartOf(s)
-  const c = clone(draft)
+/** Whether there is a plan of your own beside the cycle. */
+const ownPlan = (s: WodDoc): boolean => Object.values(s.week || {}).some(x => (x || []).length) || !!s.rotation || !!queueOf(s)
+/** Your own plan out of the way of the cycle: what endCycle puts back. */
+function putAside(s: WodDoc, today: ISODate): unknown {
   const q = queueOf(s)
   const run = obj((s as Record<string, unknown>).programme)
   if (run.id) pauseProgramme(s, today)
-  c.saved = {
+  const saved = {
     week: clone(s.week || {}), scheduleMode: (s as Record<string, unknown>).scheduleMode ?? null, rotation: clone(s.rotation ?? null),
     pass: !!q && !!s.rotation && q.rotationId === (s.rotation as { id?: string }).id,
     queue: q && !q.rotationId ? clone(s.queue) : null,
@@ -201,11 +206,21 @@ export function startCycle(s: WodDoc, draft: Cycle, today: ISODate = todayISO(),
   }
   stopPass(s, today)
   Object.assign(s, { rotation: null, scheduleMode: 'week', programme: null, week: {} })
+  return saved
+}
+/** The calendar week a cycle's week begun today is trained in. Late in it, it runs through the next one, or it would be over in two days. */
+function weekFrom(s: WodDoc, today: ISODate): ISODate {
+  const week = weekKey(today, weekStartOf(s))
+  return daysBetween(week, today) >= 3 ? addDays(week, 7) : week
+}
+
+export function startCycle(s: WodDoc, draft: Cycle, today: ISODate = todayISO(), now = Date.now()): void {
+  if (wodOf(s).cycle) endCycle(s, today, now)
+  const c = clone(draft)
+  c.saved = putAside(s, today)
   c.startedOn = today
   c.since = now
-  // Started late in the week: the first one runs through the next, or it would be over in two days.
-  const day = daysBetween(weekKey(today, ws), today)
-  c.weekOf = day >= 3 ? addDays(weekKey(today, ws), 7) : weekKey(today, ws)
+  c.weekOf = weekFrom(s, today)
   freezePlan(s, c)
   saveWod(s, { cycle: c, last: { goal: c.goal, weeks: c.weeks, days: c.days, minutes: c.minutes } })
   writeWeek(s, today, today)
@@ -220,17 +235,47 @@ export function endCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now(
   if (isOurs(s, c)) s.queue = null
   const sv = obj(c.saved)
   // A plan made while the cycle ran is newer than the one put aside: it stays.
-  const touched = Object.values(s.week || {}).some(x => (x || []).length) || !!s.rotation || !!queueOf(s)
-  if (!touched) {
+  if (!ownPlan(s)) {
     Object.assign(s, { week: clone(sv.week || {}), rotation: clone(sv.rotation ?? null), scheduleMode: sv.scheduleMode ?? null })
     if (sv.queue) s.queue = clone(sv.queue) as State['queue']
     if (sv.programme) { Object.assign(s, { programme: clone(sv.programme) }); resumeProgramme(s, today) }
     if (sv.pass && s.rotation) startPass(s, today, now)
   }
   const done = Object.values(c.state).filter(x => x.st === 'done').length
-  const past: PastCycle = { id: c.id, goal: c.goal, weeks: c.weeks, days: c.days, startedOn: c.startedOn, endedOn: today, done, total: c.plan.reduce((n, x) => n + x.length, 0) }
+  const came = Object.keys(c.state)
+  const ran = came.reduce((n, k) => Math.max(n, Number(k.split('-')[0]) + 1), 0)
+  const past: PastCycle = { id: c.id, goal: c.goal, weeks: c.weeks, days: c.days, startedOn: c.startedOn, endedOn: today, done, total: c.plan.reduce((n, x) => n + x.length, 0), due: came.length, ran, minutes: c.minutes }
   saveWod(s, { cycle: null, past: [past, ...w.past].slice(0, PAST_MAX) })
   return past
+}
+
+/* ---------- a pause ---------- */
+
+/** Stops the cycle where it is: off Home, and no week goes by until resumeCycle. */
+export function pauseCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now()): void {
+  if (s.active) return
+  syncCycle(s, today, now)
+  const w = wodOf(s)
+  if (!w.cycle || w.cycle.paused) return
+  const c = clone(w.cycle)
+  if (isOurs(s, c)) s.queue = null
+  c.paused = today
+  log(c, { d: today, k: 'pause' })
+  saveWod(s, { cycle: c })
+}
+/** Goes on in the same week, with the sessions it had left. What was trained of it meanwhile counts. */
+export function resumeCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now()): void {
+  const w = wodOf(s)
+  if (!w.cycle?.paused) return
+  const c = clone(w.cycle)
+  log(c, { d: today, k: 'resume', t: String(Math.max(0, daysBetween(c.paused!, today))) })
+  delete c.paused
+  // A plan made during the pause is newer than the one put aside: that is the one to come back.
+  if (ownPlan(s)) c.saved = putAside(s, today)
+  const week = weekFrom(s, today)
+  if (week > c.weekOf) c.weekOf = week
+  saveWod(s, { cycle: c })
+  syncCycle(s, today, now)
 }
 
 /* ---------- how it went ---------- */
@@ -317,7 +362,7 @@ function nextWeek(s: WodDoc, c: Cycle, weekOf: ISODate, startsOn: ISODate, today
 export function needsSync(S: WodDoc, today: ISODate = todayISO()): boolean {
   const w = wodOf(S)
   const c = w.cycle
-  if (!c || S.active) return false
+  if (!c || c.paused || S.active) return false
   if (doneNow(S, c).length || !openSlots(c).length) return true
   if (weekKey(today, weekStartOf(S)) > c.weekOf) return true
   if (!isOurs(S, c)) return true
@@ -330,7 +375,7 @@ export function needsSync(S: WodDoc, today: ISODate = todayISO()): boolean {
  */
 export function syncCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now()): void {
   const w = wodOf(s)
-  if (!w.cycle || s.active) return
+  if (!w.cycle || w.cycle.paused || s.active) return
   const c = clone(w.cycle)
   const ws = weekStartOf(s)
   const gapBefore = daysBetween(lastTrained(s, c, today), today)

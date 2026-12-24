@@ -10,12 +10,14 @@ import { queueOf } from '../lib/queue.ts'
 import { menuSheet, confirmSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, MultiSelectRow, NumberField, Row, Section, Segmented, SelectRow, Stepper, Switch } from '../components/ui.jsx'
-import { wodOf, saveWod, draftCycle, startCycle, endCycle, openSlots, progressOf, slotKey, startWeekNow, lightWeek, replan, adaptNow, cycleCtx } from '../lib/wod/cycle.ts'
+import { wodOf, saveWod, draftCycle, startCycle, endCycle, openSlots, progressOf, slotKey, startWeekNow, lightWeek, replan, adaptNow, cycleCtx, pauseCycle, resumeCycle } from '../lib/wod/cycle.ts'
 import { WEEKS, DAYS, MINUTES } from '../lib/wod/engine.ts'
 import { MOVES, SKILLS, LEVELS } from '../lib/wod/moves.ts'
 import { MARKS } from '../lib/wod/load.ts'
 import { goalName, levelName, zoneName, moveName, markName, sessionTitle, typeName, pick, anyName, liftName } from '../lib/wod/names.ts'
 import { wodToday } from '../lib/wod/routine.ts'
+import { nextCycle } from '../lib/wod/next.ts'
+import { whyText } from '../components/wod/Next.jsx'
 import KitEditor from '../components/wod/KitEditor.jsx'
 import { wodSessionSheet } from '../components/wod/SessionSheet.jsx'
 import { WodAsks } from '../components/wod/Feel.jsx'
@@ -116,12 +118,29 @@ function WeekList({ plan, from = 0, light }) {
 
 /* ---------- the wizard ---------- */
 
+/** What the last cycle says about this one, until it is taken or turned down. */
+function NextAsk({ next, ask, set }) {
+  const [no, setNo] = useState(false)
+  const same = !Object.keys(next.change).length
+  if (no || (!same && Object.entries(next.change).every(([k, v]) => ask[k] === v))) return null
+  return <div className="wod-ask" data-wod-next>
+    {next.why.map(x => <p className="wod-note" key={x.k}><Icon name="lightbulb" /><span>{whyText(x)}</span></p>)}
+    {!same && <div className="wod-duo"><Button size="sm" variant="tinted" onClick={() => set(next.change)}>{t('Change it')}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setNo(true)}>{t('Keep it the same')}</Button></div>}
+  </div>
+}
+
 export function WodNew() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const w = wodOf(S)
-  const [ask, setAsk] = useState(() => ({ goal: 'general', weeks: 6, days: 3, minutes: 60, ...w.last }))
+  const [ask, setAsk] = useState(() => {
+    const p = w.cycle ? null : w.past[0]
+    // As the last one ended: its days or its minutes may have changed on the way.
+    return { goal: 'general', weeks: 6, days: 3, minutes: 60, ...w.last, ...(p && { goal: p.goal, weeks: p.weeks, days: p.days }), ...(p?.minutes && { minutes: p.minutes }) }
+  })
+  const next = nextCycle(S, w, todayISO())
   const [draft, setDraft] = useState(null)
   const make = () => {
     const d = draftCycle(wodOf(useStore.getState().S), ask)
@@ -144,6 +163,7 @@ export function WodNew() {
   </div>
   return <div className="narrow">
     <Head title={t('New WOD cycle')} sub={t('Everything can be changed later.')} back={w.cycle ? '/plan/wod' : '/home'} />
+    {next && <NextAsk next={next} ask={ask} set={p => setAsk(x => ({ ...x, ...p }))} />}
     <PlanAsk ask={ask} set={p => setAsk(x => ({ ...x, ...p }))} />
     <KitAsk w={w} update={update} />
     <AthleteAsk w={w} update={update} />
@@ -198,6 +218,7 @@ const LOG_TEXT = {
   load: r => { const [k, n] = String(r.t).split(':'); return Number(n) ? t('{0}: {1}% on the plan', liftName(k), signed(n)) : t('{0}: back to the plan', liftName(k)) },
   vol: r => { const n = Number(String(r.t).split(':')[1]); return n ? t('WODs {0}% shorter', n) : t('WODs back to the whole of it') },
   light: () => t('Light week, after sessions that were too much'),
+  pause: () => t('Cycle paused'), resume: r => tn('Back after a pause of {0} day', 'Back after a pause of {0} days', Number(r.t)),
 }
 const signed = n => (Number(n) > 0 ? '+' : '−') + fmtNum(Math.abs(Number(n)))
 
@@ -227,6 +248,8 @@ export default function WodCycle() {
     items: [
       { icon: 'gear', label: t('Change days, kit or limits'), sub: t('What is left of the cycle is written again'), onClick: () => nav('/plan/wod/me') },
       { icon: 'bed', label: t('Make this week a light one'), sub: t('Fewer sets, lighter, shorter WODs'), disabled: !open.length || open.every(i => c.plan[c.w][i].deload), onClick: () => update(s => { lightWeek(s) }) },
+      c.paused ? { icon: 'play', label: t('Go on with the cycle'), onClick: () => update(s => { resumeCycle(s) }) }
+        : { icon: 'pause', label: t('Pause the cycle'), sub: S.active ? t('Finish the current workout first.') : t('For a trip or an illness. It waits for you and no session is lost.'), disabled: !!S.active, onClick: () => update(s => { pauseCycle(s) }) },
       { icon: 'plus', label: t('New cycle'), onClick: () => nav('/plan/wod/new') },
       { icon: 'flag', label: t('End the cycle'), danger: true, onClick: () => confirmSheet({
         title: t('End the cycle?'), message: t('What you logged stays. Your plan from before comes back.'), confirmText: t('End the cycle'), danger: true, onConfirm: () => { update(s => { endCycle(s) }); nav('/plan/wod') } }) },
@@ -236,6 +259,9 @@ export default function WodCycle() {
     <Head title={goalName(c.goal)} sub={`${t('Week {0} of {1}', c.w + 1, c.weeks)} · ${t('{0} of {1} sessions done', p.done, p.total)}`} back="/plan"
       right={<button className="iconbtn" onClick={menu} aria-label={t('Cycle options')}><Icon name="more" /></button>} />
     <div className="wod-bar" style={{ margin: '-6px 0 20px' }} aria-hidden="true"><i style={{ width: `${(p.done / p.total) * 100}%` }} /></div>
+    {c.paused && <div className="wod-ask" data-wod-paused>
+      <p className="wod-note"><Icon name="pause" /><span>{t('Paused since {0}. You go on in this same week, with the sessions you had left. After more than {1} days without training it starts softer.', fmtDate(c.paused), w.prefs.backDays)}</span></p>
+      <Button size="sm" variant="tinted" icon="play" onClick={() => update(s => { resumeCycle(s) })}>{t('Go on with the cycle')}</Button></div>}
     {waits && <p className="wod-note"><Icon name="info" /><span>{t('Last week is done. The next one starts on Monday or when you say.')} <Button size="sm" variant="tinted" onClick={() => update(s => { startWeekNow(s) })}>{t('Start the next week now')}</Button></span></p>}
     {(c.ease || 0) > 0 && <p className="wod-note"><Icon name="info" /><span>{t('Softer week after your break: {0}% less load and volume.', c.ease)}</span></p>}
     <WodAsks />

@@ -44,9 +44,11 @@ describe('the benchmarks', () => {
 })
 
 describe('in a cycle', () => {
-  it('the same one in the first and the last week, for everyone it fits, inside the clock', () => {
-    let n = 0, some = 0
-    for (const goal of ['general', 'strength', 'endurance', 'gymnastics'] as Goal[]) for (const weeks of WEEKS) for (const days of DAYS) for (const minutes of MINUTES) for (const items of [KIT_KEYS, [], ['dumbbell']] as KitKey[][]) {
+  // Every setup there is: one test per goal, with room for a slow machine.
+  it.each((['general', 'strength', 'endurance', 'gymnastics'] as Goal[]).map((goal, i) => ({ goal, i })))('$goal: the same one in the first and the last week, for everyone it fits, inside the clock', { timeout: 30000 }, ({ goal, i }) => {
+    const from = i * WEEKS.length * DAYS.length * MINUTES.length * 3
+    let n = from, some = 0
+    for (const weeks of WEEKS) for (const days of DAYS) for (const minutes of MINUTES) for (const items of [KIT_KEYS, [], ['dumbbell']] as KitKey[][]) {
       const st = setup({ goal, weeks, days, minutes, seed: ++n, kit: { items, u: 'kg' }, athlete: { ...rx, level: (['beginner', 'scaled', 'rx'] as const)[n % 3]! } })
       const plan = generate(st)!
       const got = tested(plan)
@@ -64,7 +66,8 @@ describe('in a cycle', () => {
         if (x.strength) expect(x.wod.moves.map(d => MOVE[d.k]!.id), tag).not.toContain(LIFT[x.strength.k]!.id)
       }
     }
-    expect(some).toBe(n)
+    expect(some).toBe(n - from)
+    expect(some).toBe(240)
   })
   it('only when wanted, and none is a cycle too', () => {
     expect(tested(generate(setup({ prefs: { ...DEFAULT_PREFS, tests: false } }))!)).toEqual([])
