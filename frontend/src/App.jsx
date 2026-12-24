@@ -58,6 +58,7 @@ import { exitWorkoutEdit, beginWorkout, bwSheet, finishWorkoutNow, confirmSheet 
 import { BrandMark } from './components/BrandLogo.jsx'
 import TabBar from './components/TabBar.jsx'
 import { needsSync, syncCycle } from './lib/wod/cycle.ts'
+import { askStart } from './lib/gym/plan.ts'
 import { startOrPreview, startPickerSheet } from './components/StartSheets.jsx'
 import ScrollTopButton from './components/ScrollTopButton.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
@@ -75,6 +76,7 @@ import { useRoutineLinks } from './components/RoutineShare.jsx'
 import Login from './views/Login.jsx'
 import MobileOnboarding from './views/MobileOnboarding.jsx'
 import PermissionSteps from './views/PermissionSteps.jsx'
+import StartAsk from './views/StartAsk.jsx'
 import Home from './views/Home.jsx'
 import { tintCss } from './lib/streak-icons.js'
 import Plan from './views/Plan.jsx'
@@ -108,6 +110,7 @@ const CheckIn = lazyView(() => import('./views/CheckIn.jsx'))
 const RoutineEdit = lazyView(() => import('./views/RoutineEdit.jsx'))
 const Programmes = lazyView(() => import('./views/Programmes.jsx'))
 const WodCycle = lazyView(() => import('./views/Wod.jsx'))
+const GymNew = lazyView(() => import('./views/Gym.jsx'))
 const WodProgress = lazyView(() => import('./views/WodProgress.jsx'))
 const WodNew = lazyView(() => import('./views/Wod.jsx').then(m => ({ default: m.WodNew })))
 const WodMe = lazyView(() => import('./views/Wod.jsx').then(m => ({ default: m.WodMe })))
@@ -384,9 +387,12 @@ function Shell() {
   }, [inWorkout])
   // The chat owns the bottom of the screen as well: its composer sits where the tabs would be.
   // The first-launch card has no tabs either: they changed the route behind it.
-  const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding || permSteps
-
   const authed = user || isGuest
+  // "How do you want to train?" (views/StartAsk.jsx): a profile with nothing in it, once, and only
+  // when the copy is the account's own. Home is the only screen it stands in for.
+  const synced = useStore(s => !s.user || (s.sync?.status === 'ok' && s.sync.lastSynced > 0))
+  const startAsk = !!authed && ready && !DEMO && !needsMobileOnboarding && !permSteps && synced && loc.pathname === '/home' && askStart(S)
+  const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding || permSteps || startAsk
   // The first setup is through (sign-in or "Use on this device", and the phone's permission
   // steps): "Want a 1-minute tour?" once, on a profile with nothing logged yet, or "Finish the
   // tour?" once after one was closed halfway (lib/tour.js). In the first idle moment after the
@@ -400,7 +406,8 @@ function Shell() {
   useNfcTagLinks(setupDone)
   // A friend's routine link (components/RoutineShare.jsx): the same wait for the setup.
   useRoutineLinks(setupDone)
-  useTourOffer(setupDone, loadTour)
+  // Not over the first question, nor over the wizard it leads to.
+  useTourOffer(setupDone && !startAsk && !/^\/plan\/(gym|wod)\/new$/.test(loc.pathname), loadTour)
   // The boot screen in index.html covers the start; it goes once there is something to show.
   useEffect(() => { if (ready || authed) hideBoot() }, [ready, authed])
   if (!ready && !authed) return (
@@ -411,7 +418,7 @@ function Shell() {
     </div>
   )
 
-  const view = l => (!authed ? <Login /> : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : (
+  const view = l => (!authed ? <Login /> : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : startAsk && l.pathname === '/home' ? <StartAsk /> : (
     <Routes location={l}>
       <Route path="/home" element={<Home />} />
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
@@ -421,6 +428,7 @@ function Shell() {
       <Route path="/plan/r/:id" element={<RoutineEdit />} />
       <Route path="/plan/programmes" element={<Programmes />} />
       <Route path="/plan/wod" element={<WodCycle />} />
+      <Route path="/plan/gym/new" element={<GymNew />} />
       <Route path="/plan/wod/new" element={<WodNew />} />
       <Route path="/plan/wod/me" element={<WodMe />} />
       <Route path="/plan/wod/progress" element={<WodProgress />} />

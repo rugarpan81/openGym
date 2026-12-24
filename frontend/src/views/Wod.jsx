@@ -20,6 +20,7 @@ import { nextCycle } from '../lib/wod/next.ts'
 import { whyText } from '../components/wod/Next.jsx'
 import KitEditor from '../components/wod/KitEditor.jsx'
 import { wodSessionSheet } from '../components/wod/SessionSheet.jsx'
+import { Head, Chips } from '../components/wod/parts.jsx'
 import { WodAsks } from '../components/wod/Feel.jsx'
 import { wodHelpSheet } from '../components/wod/Help.jsx'
 import '../components/wod/wod.css'
@@ -34,18 +35,6 @@ const goalHint = g => ({
 }[g])
 
 const HelpRow = ({ focus }) => <Row icon="help" title={t('What the words mean')} subtitle="AMRAP, EMOM, RPE, 1RM, Rx…" accessory="chevron" onClick={() => wodHelpSheet(focus)} />
-
-function Head({ title, sub, back, right }) {
-  const nav = useNavigate()
-  return <div className="hdr">
-    <button className="iconbtn" data-back={back} onClick={() => nav(back)} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
-    <div style={{ flex: 1, margin: '0 12px', minWidth: 0 }}><h1>{title}</h1>{sub && <div className="sub">{sub}</div>}</div>
-    {right}
-  </div>
-}
-const Chips = ({ options, value, onPick, label }) => <div className="wod-chips" role="group" aria-label={label}>
-  {options.map(o => <button key={o.value} type="button" className={'chip nocap' + (value(o.value) ? ' on' : '')} aria-pressed={value(o.value)} onClick={() => onPick(o.value)}>{o.label}</button>)}
-</div>
 
 /* ---------- the parts the wizard and the profile share ---------- */
 

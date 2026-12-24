@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import ours from '../../locales-wod/exercises-es.js'
 import steps from '../../instr/es.js'
 import { MOVES, LIFTS, WARM, COOL } from './moves.ts'
+import { GYM } from '../gym/pool.ts'
 import { EXIDX } from '../exercises.ts'
 import { setLang, instrFor, instrTranslated, descFor } from '../i18n.js'
 import { sourceUrl } from './source.ts'
@@ -18,7 +19,7 @@ describe('the page of an exercise, in Spanish', () => {
     expect(all.filter(m => !(theirs[m.id] || mine[m.id]?.s)?.length).map(m => m.id + ' ' + m.en)).toEqual([])
   })
   it('and nothing here is of an exercise that is not one', () => {
-    expect(Object.keys(mine).filter(id => !all.some(m => m.id === id))).toEqual([])
+    expect(Object.keys(mine).filter(id => !all.some(m => m.id === id) && !GYM[id])).toEqual([])
   })
   it('shows ours where openGym has none, and openGym’s where it has', async () => {
     await setLang('es')

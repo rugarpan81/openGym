@@ -21,6 +21,7 @@ nivel y el tiempo de cada persona. Todo son reglas, sin conexión y sin IA.
 | `frontend/src/locales-wod/exercises-es.js` | Descripción y pasos en español de los ejercicios que el catálogo solo tiene en inglés |
 | `frontend/src/components/wod/Help.jsx` | Glosario (AMRAP, RPE, 1RM…) y para qué sirve cada bloque |
 | `frontend/src/lib/wod/source.ts` | Enlaces al código de esta versión y al openGym original |
+| `frontend/src/lib/gym/`, `views/Gym.jsx`, `views/StartAsk.jsx`, `components/gym/` | El plan de gimnasio y la pregunta inicial |
 | `frontend/src/lib/circuit.js` | Reloj de openGym, con el modo nuevo `fortime` |
 
 Los datos viven en una sola clave del perfil, `S.wod`. Las sesiones de la semana son rutinas
@@ -112,6 +113,27 @@ Añade también su descripción y, si el catálogo no los tiene en español, sus
 
 Después: `cd frontend && npx vitest run src/lib/wod`. Las pruebas comprueban que el ejercicio existe, que se explica en español
 y que cientos de combinaciones siguen dando ciclos válidos.
+
+## El plan de gimnasio
+
+En Plan, "Plan de gimnasio a medida" (`/plan/gym/new`) hace un plan tradicional de 8 semanas.
+
+- **Reparto** (`plan.ts`): 2 o 3 días, cuerpo entero; 4, torso y pierna; 5, torso, pierna, empuje,
+  tirón y pierna; 6, empuje, tirón y pierna dos veces. Si el material o una molestia dejan una sesión
+  casi vacía, todos los días son de cuerpo entero.
+- **Ejercicios** (`pool.ts`, **aquí se añaden**): elegidos a mano. Cada uno dice su función, todo el
+  material que necesita, la experiencia que pide y las zonas que carga. Necesita sus pasos y su
+  descripción en español; una prueba lo comprueba.
+- **Tiempo**: la sesión se llena por orden de importancia hasta los minutos elegidos. Con 30 o 45
+  minutos los descansos son más cortos.
+- **Semanas**: tres que suben, una suave, tres que suben y otra suave.
+- **Pesos**: los lleva la progresión doble de openGym con lo que se registra. El asistente no pone kilos.
+
+El resultado son rutinas normales y un bloque normal de openGym (`lib/programmes.js`), con
+`src: 'gym'`. Al empezar, un ciclo WOD en marcha se pausa y el plan que hubiera se guarda. Solo hay un
+plan activo. En `S.gym` se guardan las últimas respuestas y si ya se hizo la pregunta inicial.
+
+La pregunta "¿Cómo quieres entrenar?" sale una vez, y solo en un perfil sin rutinas, sesiones ni ciclo.
 
 ## La app de Android
 

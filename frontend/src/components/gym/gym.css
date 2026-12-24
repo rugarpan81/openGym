@@ -1,0 +1,21 @@
+/* The gym wizard (views/Gym.jsx) and the first question (views/StartAsk.jsx), on top of wod.css. */
+.gym-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 14px 6px}
+.gym-days .chip{min-height:44px;justify-content:center;padding-inline:0}
+.gym-days .chip:not(.on){background:var(--surface-3)}
+.gym-why{margin:0 0 18px}
+.gym-why .wod-note{margin:0 0 8px}
+.gym-why .icn{color:var(--green)}
+.gym-line{display:flex;align-items:center;gap:8px;padding:0 8px 0 0}
+.gym-line+.gym-line{border-top:1px solid var(--sep)}
+.gym-ex{flex:1;min-width:0;padding:11px 0 11px 14px;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.gym-ex b{display:block;font-weight:500;font-size:var(--fs-subhead);line-height:1.35}
+.gym-ex small{display:block;margin-top:2px;color:var(--label-2);font-size:var(--fs-footnote);line-height:1.35}
+.gym-start{display:flex;flex-direction:column;justify-content:center;min-height:78vh}
+.gym-start h1{margin:26px 0 6px;text-align:center;font-weight:700}
+.gym-start>p{margin:0 0 22px;text-align:center;color:var(--label-2);line-height:1.45}
+.gym-pick{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 10px;padding:16px;border:0;border-radius:var(--r-card);background:var(--surface);color:inherit;font:inherit;text-align:start;cursor:pointer}
+.gym-pick>.icn:first-child{flex:none;font-size:1.75rem;color:var(--acc-ink)}
+.gym-pick span{flex:1;min-width:0}
+.gym-pick b{display:block;font-size:var(--fs-body);font-weight:600}
+.gym-pick small{display:block;margin-top:3px;color:var(--label-2);font-size:var(--fs-footnote);line-height:1.4}
+.gym-pick .chev{flex:none;color:var(--label-dim)}

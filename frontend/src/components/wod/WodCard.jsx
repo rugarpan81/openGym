@@ -14,6 +14,7 @@ import { wodSessionSheet } from './SessionSheet.jsx'
 import { WodAsks } from './Feel.jsx'
 import { whyText } from './Next.jsx'
 import { nextCycle } from '../../lib/wod/next.ts'
+import { gymNow } from '../../lib/gym/plan.ts'
 import './wod.css'
 
 export default function WodCard() {
@@ -26,6 +27,8 @@ export default function WodCard() {
   if (!c) {
     const last = w.past[0]
     const fresh = last && last.endedOn >= today
+    // Following a gym plan: no offer to swap it for something else on every visit.
+    if (!fresh && gymNow(S)) return null
     const say = fresh ? nextCycle(S, w, today) : null
     return <div className="card" data-wod-card>
       <div className="card-head"><span className="card-head-g" aria-hidden="true"><Icon name="kettlebell" /></span>
