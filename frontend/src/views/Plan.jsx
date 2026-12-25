@@ -177,6 +177,7 @@ export default function Plan() {
         { icon: 'clipboard', label: t('Load starter plan'), onClick: starterPlanSheet },
         { icon: 'history', label: t('Routine from a past workout'), disabled: !routineSources(S.workouts, 1).length, onClick: () => routineFromWorkoutSheet(id => nav('/plan/r/' + id)) },
         { icon: 'kettlebell', label: t('WOD cycle'), sub: t('4 to 12 weeks written for your kit, your level and your time.'), onClick: () => nav('/plan/wod') },
+        { icon: 'clipboard', label: t('My box’s WOD'), sub: t('Paste it and note how it went.'), onClick: () => nav('/plan/box') },
         { icon: 'calendar', label: t('Programmes'), sub: t('Your routines as a block of weeks, with starter programmes to try.'), onClick: () => nav('/plan/programmes') },
       ],
     })

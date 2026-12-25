@@ -33,6 +33,7 @@ import { recoveryDays } from '../lib/recovery-sessions.js'
 import { weighInAt } from '../lib/bodyweight.js'
 import WeightRate from '../components/WeightRate.jsx'
 import WodCard from '../components/wod/WodCard.jsx'
+import BoxLink from '../components/boxday/BoxLink.jsx'
 import GymCard from '../components/gym/GymCard.jsx'
 import { programmeChip } from '../lib/programmes.js'
 import { SeasonDeco } from '../components/Seasonal.jsx'
@@ -168,6 +169,7 @@ export default function Home() {
     </div>
     <TrainerNotice />
     <WodCard />
+    <BoxLink />
     <GymCard />
 
     <div className="card">

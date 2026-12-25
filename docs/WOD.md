@@ -23,6 +23,7 @@ nivel y el tiempo de cada persona. Todo son reglas, sin conexión y sin IA.
 | `frontend/src/lib/wod/source.ts` | Enlaces al código de esta versión y al openGym original |
 | `frontend/src/lib/gym/`, `views/Gym.jsx`, `views/StartAsk.jsx`, `components/gym/` | El plan de gimnasio y la pregunta inicial |
 | `frontend/src/lib/circuit.js` | Reloj de openGym, con el modo nuevo `fortime` |
+| `frontend/src/lib/boxday/`, `views/BoxDay.jsx`, `components/boxday/` | El WOD del box: pegar el texto, corregirlo y guardarlo |
 | `frontend/src/lib/box.js`, `components/wod/BoxClock.jsx` | El modo box del reloj |
 
 Los datos viven en una sola clave del perfil, `S.wod`. Las sesiones de la semana son rutinas
@@ -61,6 +62,26 @@ pantalla antes de iniciar el reloj) vuelve al modo de openGym. Se guarda en `S.w
 - **Resultado pendiente**: se vuelve a pedir al abrir la app, al iniciar otro reloj y al terminar el
   entrenamiento. Si lo termina un reloj de muñeca, queda como parado y no cuenta para comparar.
 - Un bloque con descanso entre rondas usa siempre el modo ejercicio a ejercicio.
+
+## El WOD del box (`lib/boxday/`)
+
+Se pega el texto que publica el box, la app lo lee, la persona lo corrige y se guarda con su
+resultado. Todo con reglas y sin conexión.
+
+- **`read.ts`** separa partes (calentamiento, fuerza, WOD), relojes, turnos (A, B, C) y movimientos.
+  Lo que no entiende queda en `unread` y se enseña. `samples.ts` son días reales, y sirven de prueba.
+- **`names.ts`** busca el ejercicio del catálogo. `near` significa «lo más parecido» y se dice en
+  pantalla. Un nombre que no se reconoce se queda sin ejercicio: nunca se inventa. **Aquí se añaden
+  nombres**, los concretos antes que los generales.
+- **`save.ts`** pasa lo hecho a series. Solo entra en el historial lo que se sabe: un «máx.» sin
+  contar, un AMRAP sin rondas o los metros se quedan en el texto. El calentamiento no cuenta.
+- El texto, los resultados y las elecciones van en el propio entreno (`w.box`), no en `S.wod`, porque
+  `S.wod` se sincroniza como un solo valor. Las elecciones de la próxima vez se leen de ahí.
+- Los WOD llevan `noProg`, y uno hecho ligero no baja un 1RM escrito a mano (`load.ts`, `refKg`). La
+  fuerza sí cuenta.
+- "Pegar y leer" (`paste.ts`) usa en Android un complemento propio, `PasteTextPlugin.java`: la vista web
+  no deja leer el portapapeles.
+- La nota sin guardar vive solo en el dispositivo (`gym_box_draft`).
 
 ## Adaptación (`adapt.ts`)
 

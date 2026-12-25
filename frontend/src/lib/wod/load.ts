@@ -42,7 +42,9 @@ export function refKg(c: LoadCtx, lift: Lift): number | null {
   const mark = m && m.w > 0 ? toKg(m.w, m.u) : null
   if (log != null && mark != null) {
     // The typed one wins while nothing was logged after it.
-    const later = e1rmSeries(c.S, LIFT_EX[lift]).some(p => p.d && p.d > m!.d && daysAgo(p.d, c.today) <= FRESH_DAYS)
+    // A WOD noted down from the box (lib/boxday/) is done light and tired: it proves no lower 1RM.
+    const heavy = { ...c.S, workouts: (c.S.workouts || []).map(w => (w && 'box' in w ? { ...w, entries: (w.entries || []).filter(e => e.noProg !== true) } : w)) }
+    const later = e1rmSeries(heavy, LIFT_EX[lift]).some(p => p.d && p.d > m!.d && daysAgo(p.d, c.today) <= FRESH_DAYS)
     return later ? log : Math.max(mark, log)
   }
   return log ?? mark
