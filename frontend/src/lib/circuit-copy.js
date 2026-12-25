@@ -46,9 +46,11 @@ export const MODE_HINT = {
 /** A saved result in a line: "6 rounds + 4 reps" for AMRAP, "3 rounds · 4:12" otherwise. */
 export function resultLine(res) {
   if (!res) return ''
-  if (res.mode === 'amrap') return t('{0} rounds + {1} reps', res.rounds, res.extra)
+  const score = res.rounds === 1 ? `${tn('{0} round', '{0} rounds', 1)} + ${tn('{0} rep', '{0} reps', res.extra)}` : t('{0} rounds + {1} reps', res.rounds, res.extra)
+  if (res.mode === 'amrap') return score
   if (res.mode === 'fortime') return res.ended === 'done' && !res.skipped ? `${modeName(res)} · ${fmtClock(res.sec)}`
-    : res.ended === 'cap' ? `${t('Time cap')} · ${t('{0} rounds + {1} reps', res.rounds, res.extra)}` : t('{0} rounds + {1} reps', res.rounds, res.extra)
+    : res.ended === 'cap' ? `${t('Time cap')} · ${score}` : score
+  if (res.missed) return `${modeName(res.cfg || res)} · ${t('{0} of {1} intervals', Math.max(0, (res.cfg?.count || 0) - res.missed), res.cfg?.count || 0)}`
   if (res.mode === 'emom' || res.mode === 'intervals') return `${modeName(res.cfg || res)} · ${fmtClock(res.sec)}`
   return `${tn('{0} round', '{0} rounds', res.rounds)} · ${fmtClock(res.sec)}`
 }
@@ -68,6 +70,7 @@ export function compareLine(cmp) {
 export function roundLabel(cfg, step, stations) {
   if (!step || step.k === 'prep') return t('Get ready')
   if (step.warm) return t('Warm-up walk')
+  if (step.box) return t('The clock is running')
   if (cfg.mode === 'emom') {
     const i = step.r * stations + step.m + 1
     return t('Interval {0} of {1}', Math.min(i, cfg.count), cfg.count)

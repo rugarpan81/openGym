@@ -46,6 +46,8 @@ export interface Prefs {
   askKit: boolean
   /** A benchmark in the first and the last week of a cycle (bench.ts). */
   tests: boolean
+  /** How AMRAP, For Time and EMOM run: the result at the end (lib/box.js), or exercise by exercise. */
+  clock: 'box' | 'station'
 }
 
 export type SessionType = 'strength' | 'gym' | 'oly' | 'engine' | 'mixed'

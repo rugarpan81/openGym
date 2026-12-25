@@ -33,7 +33,7 @@ import type { Athlete, Cycle, Feel, Goal, Kit, LogRow, PastCycle, Prefs, Session
 const clone = <T>(v: T): T => (v == null ? v : JSON.parse(JSON.stringify(v)) as T)
 const LOG_MAX = 80
 const PAST_MAX = 30
-export const DEFAULT_PREFS: Prefs = { noLift: 'offer', maxHard: 6, backDays: 10, backEase: 20, askKit: true, tests: true }
+export const DEFAULT_PREFS: Prefs = { noLift: 'offer', maxHard: 6, backDays: 10, backEase: 20, askKit: true, tests: true, clock: 'box' }
 export const DEFAULT_ATHLETE: Athlete = { level: 'beginner', skills: {}, avoid: [], zones: [], marks: {} }
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
@@ -50,7 +50,7 @@ export function wodOf(S: WodDoc | null | undefined): WodState {
     kit: { ...kit, items: Array.isArray(kit.items) ? kit.items : ['wall'], u: kit.u === 'lb' || kit.u === 'kg' ? kit.u : S?.unit === 'lb' ? 'lb' : 'kg' },
     kits: Array.isArray(w.kits) ? w.kits : [],
     prefs: {
-      noLift: p.noLift === 'adapt' || p.noLift === 'ask' ? p.noLift : 'offer', askKit: p.askKit !== false, tests: p.tests !== false,
+      noLift: p.noLift === 'adapt' || p.noLift === 'ask' ? p.noLift : 'offer', askKit: p.askKit !== false, tests: p.tests !== false, clock: p.clock === 'station' ? 'station' : 'box',
       maxHard: range(p.maxHard, 3, 8, 6), backDays: range(p.backDays, 7, 21, 10), backEase: range(p.backEase, 10, 30, 20),
     },
     athlete: {

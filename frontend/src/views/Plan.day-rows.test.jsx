@@ -86,6 +86,32 @@ describe('Plan — the weekday rows', () => {
   })
 })
 
+describe('Plan — Create plan', () => {
+  const create = () => {
+    mount()
+    act(() => [...host.querySelectorAll('.hdr button')].find(b => b.textContent === 'Create plan').click())
+    return menuSheet.mock.calls.at(-1)[0].items
+  }
+
+  it('offers the gym, WOD and a plan of your own', () => {
+    const items = create()
+    expect(items.map(i => i.label)).toEqual(['Gym', 'WOD', 'My own plan'])
+    items[0].onClick()
+    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/gym/new')
+    items[1].onClick()
+    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/wod/new')
+    items[2].onClick()
+    expect(mocks.S.routines).toHaveLength(3)
+    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/r/' + mocks.S.routines[2].id)
+  })
+
+  it('opens the running cycle rather than a second one', () => {
+    mocks.S.wod = { cycle: { id: 'c' } }
+    create()[1].onClick()
+    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/wod')
+  })
+})
+
 describe('Plan — the menu', () => {
   const openMenu = () => {
     act(() => host.querySelector('button[aria-label="Plan options"]').click())

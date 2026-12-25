@@ -45,6 +45,7 @@ import { startLiveActivitySync, requestLiveFinish } from './lib/live-activity.js
 import { syncPrefs } from './lib/device-prefs-sync.js'
 import CircuitPlayer from './components/CircuitPlayer.jsx'
 import { useCircuit, wireCircuit, restoreCircuit } from './store/useCircuit.js'
+import { circuitClock } from './lib/circuit.js'
 import { useWakeLock, wantsWakeLock } from './lib/wakelock.js'
 import { useQuiet } from './lib/wakelock-quiet.js'
 import { installViewportGuard } from './lib/viewport-guard.js'
@@ -595,6 +596,7 @@ export default function App() {
     return startForgotten({
       useStore, useUI,
       finish: opts => finishWorkoutNow(opts),
+      circuit: () => circuitClock(useCircuit.getState().run),
       // Discard from the card asks once more, as the workout screen's Discard does.
       discard: () => confirmSheet({
         title: t('Discard workout?'), message: t('The sets you logged in this session will be lost.'), confirmText: t('Discard'), danger: true,

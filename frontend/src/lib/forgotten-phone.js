@@ -140,7 +140,9 @@ export function checkForgotten(now = Date.now()) {
   const st = readForgottenState(A.id)
   // A rest or hold counting is the workout going on: idle counts from its end, so the question (and
   // the phone session's deadline) waits past a long hold. One past its end (overtime): not asked.
-  const runs = counting(useUI.getState())
+  // So is a circuit's clock: a WOD logs nothing until it ends (lib/box.js).
+  const c = deps.circuit?.()
+  const runs = [...counting(useUI.getState()), ...(c && !c.paused ? [c] : [])]
   const busyUntil = Math.max(0, ...runs.map(r => Number(r.endsAt) || 0))
   const d = decideForgotten({
     A, now, prefs, leaveGym: leaveGymOn(prefs, deps.gymOn()), leftAt: st.leftAt, askedAt: askedAtOf(st, now),

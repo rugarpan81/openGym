@@ -233,6 +233,7 @@ function roundSegments(cfg, stations) {
 /** How many steps the run has (Infinity for AMRAP, which ends on its cap). */
 export function stepCount(cfg, n, stations) {
   if (!cfg || !n) return 0
+  if (cfg.box && isCapped(cfg)) return 2   // get ready, and the whole WOD (lib/box.js)
   if (cfg.mode === 'amrap') return Infinity
   return 1 + bodyCount(cfg, n, stations)
 }
@@ -254,6 +255,7 @@ export function stepAt(cfg, stations, i) {
   const n = stations?.length || 0
   if (!cfg || !n || i < 0 || i >= stepCount(cfg, n, stations)) return null
   if (i === 0) return { k: 'prep', m: 0, r: 0, sec: PREP_SEC }
+  if (cfg.box && isCapped(cfg)) return { k: 'work', m: 0, r: 0, sec: null, box: true }
   let j = i - 1
   const own = m => { const s = stations[m]; return s && (s.mode === 'time' && s.sec > 0) ? s.sec : null }
   if (cfg.mode === 'amrap') {
@@ -311,8 +313,8 @@ export function plannedLength(cfg, stations) {
  * A new run, waiting on its first step (get ready). Plain data: it is kept across a reload.
  * `adj` holds what you changed on the player (reps, weight per station) for the rounds to come.
  */
-export function startRun({ wid, sg, unit, cfg, stations, roundRest = 0 }, now = Date.now()) {
-  const c = { ...cleanCircuit(cfg), ...(roundRest > 0 ? { roundRest: Math.round(roundRest) } : {}) }
+export function startRun({ wid, sg, unit, cfg, stations, roundRest = 0, box = false }, now = Date.now()) {
+  const c = { ...cleanCircuit(cfg), ...(box ? { box: true } : {}), ...(roundRest > 0 ? { roundRest: Math.round(roundRest) } : {}) }
   return { v: 1, wid: wid ?? null, sg: sg ?? null, unit: [...unit], cfg: c, stations, i: 0, at: now, startedAt: now, paused: null, capEndsAt: null, split: null, log: [], ended: null, adj: {} }
 }
 
@@ -538,7 +540,9 @@ export function runResult(run, { partialReps = 0, name = '' } = {}) {
   extra += Math.max(0, Math.round(Number(partialReps) || 0))
   const from = run.workFrom ?? run.startedAt
   const sec = Math.max(0, Math.round(((run.endedAt ?? from) - from) / 1000))
-  const { roundRest: _rr, ...cfg } = run.cfg
+  const { roundRest: _rr, box: _box, ...cfg } = run.cfg
+  // An EMOM's intervals said to be missed (lib/box.js).
+  const missed = run.cfg.mode === 'emom' && run.cfg.box ? run.log.filter(x => x.skipped).length : 0
   const clean = String(name || '').trim().slice(0, 40)
   // For Time: what was asked, so a later run is only held against the very same workout, and the
   // stations left out, so a run with a skip in it never reads as a full one.
@@ -549,7 +553,8 @@ export function runResult(run, { partialReps = 0, name = '' } = {}) {
   } : {}
   return {
     ...fortime,
-    sg: run.sg, mode: run.cfg.mode, ids: [...new Set(run.stations.map(s => s.id))], rounds, extra, roundTimes, sec, cfg,
+    ...(missed ? { missed } : {}),
+    sg: run.sg, mode: run.cfg.mode, ids: [...new Set(run.stations.map(s => s.id))], rounds, extra, roundTimes: run.roundTimes || roundTimes, sec, cfg,
     ended: run.ended || 'stopped', ...(clean ? { name: clean } : {}),
     stations: run.stations.map((s, m) => ({ id: s.id, done: work.filter(x => x.m === m).length })),
   }
@@ -645,6 +650,7 @@ export function compareResult(today, last) {
     }
     return today.ended === 'done' && last.ended === 'cap' ? { kind: 'finished' } : null
   }
+  if (today.missed || last.missed) return null
   let best = null
   const k = Math.min(today.roundTimes?.length || 0, last.roundTimes?.length || 0)
   for (let r = 0; r < k; r++) {

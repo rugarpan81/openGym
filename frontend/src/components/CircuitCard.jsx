@@ -22,18 +22,20 @@ export default function CircuitCard({ unit }) {
   const sg = A.entries[unit[0]]?.sg || null
   const mine = run && run.sg === sg && (run.wid == null || run.wid === A.id) ? run : null
   const live = mine && !mine.ended
+  // It ended and its result has not been said yet (lib/box.js).
+  const owed = useCircuit(s => !!s.ask?.box) && mine?.ended
   const done = (A.circuits || []).filter(c => c.sg === sg).at(-1)
   const step = live ? runStep(mine) : null
   const sub = live ? (mine.paused != null ? t('Paused') : roundLabel(mine.cfg, step, mine.stations.length))
-    : done ? resultLine(done) : t('Tap start, put the phone down, follow the beeps.')
+    : owed ? t('Your result is missing') : done ? resultLine(done) : t('Tap start, put the phone down, follow the beeps.')
   return <div className="cc" data-circuit-card>
     <Icon name="stopwatch" style={{ fontSize: 22, color: 'var(--acc-ink)', flex: 'none' }} />
     <div className="cc-m">
       <span className="cc-t">{circuitLine(cfg)}</span>
       <span className="cc-s">{sub}</span>
     </div>
-    <Button size="sm" variant={live ? 'tinted' : 'primary'} icon={live ? 'expand' : done ? 'repeat' : 'play'}
-      onClick={() => useCircuit.getState().openAt(unit[0])}>{live ? t('Open') : done ? t('Again') : t('Start')}</Button>
+    <Button size="sm" variant={live ? 'tinted' : 'primary'} icon={live || owed ? 'expand' : done ? 'repeat' : 'play'}
+      onClick={() => useCircuit.getState().openAt(unit[0])}>{live ? t('Open') : owed ? t('Enter it') : done ? t('Again') : t('Start')}</Button>
   </div>
 }
 

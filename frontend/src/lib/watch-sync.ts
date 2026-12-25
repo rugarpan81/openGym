@@ -59,7 +59,7 @@ import { plannedType } from './health-connect.js'
 import { exView, exConverted, exUnitOf, viewEntry, viewRow, shownWeight, storedWeight } from './ex-unit.js'
 import { streakInfo } from './streak.ts'
 import { accentValue, accentPair, customAccentVars } from './accent.js'
-import { circuitClock } from './circuit.js'
+import { circuitClock, runStep } from './circuit.js'
 import { routinesFile } from './watch-routines-file.js'
 import { watchCheckinOn, lastFormDay, FORM_KEYS } from './daily-form.js'
 import type { ExerciseLike } from '../types/training.ts'
@@ -87,6 +87,16 @@ export function watchRestTimer (timer: RestTimer | null, run: unknown = circuitR
   // taking the missing end for a Skip.
   if (cc) return cc.kind === 'rest' ? { endsAt: cc.endsAt, total: cc.total, ...(cc.paused ? { paused: true, left: cc.left } : {}) } : null
   return timer
+}
+
+/** The exercise (its place in the workout) a circuit's clock is on, or null when none runs. */
+export function circuitStation (wid: string | null | undefined, run: unknown = circuitRun()): number | null {
+  const r = run as { wid?: string | null; ended?: unknown; cfg?: { box?: boolean }; stations?: { idx: number }[] } | null
+  if (!r || r.ended || (r.wid != null && r.wid !== wid)) return null
+  const step = runStep(r) as { m: number; box?: boolean } | null
+  // The whole WOD at once (lib/box.js): nobody says which exercise it is, so the watch keeps its own.
+  if (step?.box) return null
+  return (step && r.stations?.[step.m]?.idx) ?? null
 }
 
 /* ---------- one rest, wherever it is changed (watch-sync round, 1.4.5) ---------- */
@@ -1378,7 +1388,7 @@ async function runLink (p: { WatchBridge: WatchBridgeLink }, { useStore, useUI }
       // With the Watch module (or the watch's own switch) off this is the empty snapshot, so the
       // Garmin pauses with the others.
       const naming = garmin && unnamed.length > GARMIN_ACKED_MAX ? unnamed.slice(0, GARMIN_ACKED_MAX) : null
-      const g = garmin ? JSON.stringify(garminSnapshot(naming ? { ...snap, acked: naming } : snap)) : null
+      const g = garmin ? JSON.stringify(garminSnapshot(naming ? { ...snap, acked: naming } : snap, { station: circuitStation(snap.active?.id) })) : null
       const sent = g ? json + '\n' + g : json
       // `now` changes every time: not a change worth sending by itself.
       const same = sent.replace(/"now":\d+,?/g, '')

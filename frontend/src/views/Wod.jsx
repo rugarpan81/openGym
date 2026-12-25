@@ -196,6 +196,7 @@ export function WodMe() {
       <Row icon="calendar" title={t('A softer return after')} subtitle={t('days without training')}><Stepper value={w.prefs.backDays} min={7} max={21} decimal={false} ariaLabel={t('Days without training')} onChange={backDays => setP({ backDays })} /></Row>
       <Row icon="chartLine" title={t('How much softer')} subtitle="%"><Stepper value={w.prefs.backEase} min={10} max={30} step={5} decimal={false} ariaLabel={t('How much softer')} onChange={backEase => setP({ backEase })} /></Row>
       <Row icon="flag" title={t('Benchmarks in the cycle')} subtitle={t('The same WOD in the first and the last week, to see what changed. For cycles written from now on.')}><Switch checked={w.prefs.tests} onChange={tests => setP({ tests })} /></Row>
+      <Row icon="stopwatch" title={t('Mark exercise by exercise')} subtitle={t('In AMRAP, For Time and EMOM. Off: just the clock, and your result at the end.')}><Switch checked={w.prefs.clock === 'station'} onChange={on => setP({ clock: on ? 'station' : 'box' })} /></Row>
       <Row icon="dumbbell" title={t('Show the session before it starts')} subtitle={t('To say what you have today. Off: Start begins at once.')}><Switch checked={w.prefs.askKit} onChange={askKit => setP({ askKit })} /></Row>
     </Section>
     {c && <div className="wod-acts" style={{ marginBottom: 24 }}><Button variant="primary" onClick={apply}>{t('Apply to what is left')}</Button>

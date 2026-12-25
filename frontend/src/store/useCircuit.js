@@ -14,6 +14,7 @@ import {
   startRun, tickRun, doneStep, skipStep, pauseRun, resumeRun, stopRun, runStep, stepEndsAt, leftOf,
   logStation, trimUnlogged, runResult, circuitOf, stationsOf, lockCues, programAdvance, stationNow, isCapped,
 } from '../lib/circuit.js'
+import { boxOn, boxFits, boxLap, boxUnlap, boxDone, boxReopen, boxAsk, boxFill, isBox, missOut, untick } from '../lib/box.js'
 import { cueWords } from '../lib/circuit-copy.js'
 import { supersetMeta } from '../lib/superset-meta.js'
 import { modeOf, supersetUnits } from '../lib/history.ts'
@@ -112,6 +113,7 @@ export const useCircuit = create((set, get) => ({
   run: null,          // lib/circuit.js run, or null
   open: false,        // the full-screen player is up
   ask: null,          // { m } the station the cap caught you in: how many reps did you get?
+                      // { box } the result of a run the box way (lib/box.js boxAsk); `then` runs once it is said
   result: null,       // the saved result of the run that just ended, for the player's last screen
 
   /** Opens the player on the circuit around entry `idx`: its running clock, or a new one ready to start. */
@@ -120,11 +122,13 @@ export const useCircuit = create((set, get) => ({
     const g = circuitUnitAt(A, idx)
     if (!g) return false
     const cur = get().run
+    // A result still to be said comes first, whichever clock was asked for.
+    if (cur?.ended && get().ask && cur.wid === (A.id ?? null)) { set({ open: true }); return true }
     if (cur && !cur.ended && cur.wid === (A.id ?? null) && cur.sg === g.sg) { set({ open: true }); return true }
     set({ run: null, open: true, ask: null, result: null, pending: { idx } })
     return true
   },
-  close() { set({ open: false }) },
+  close() { const { ask } = get(); set({ open: false, ...(ask?.then ? { ask: { box: ask.box } } : {}) }) },
 
   /** Get ready… The rest and hold timers stop: one clock at a time. */
   start() {
@@ -137,7 +141,7 @@ export const useCircuit = create((set, get) => ({
     useUI.getState().stopWork?.()
     useUI.getState().stopCountIn?.()
     const stations = stationsOf(A.entries, g.unit, cfg => modeOf(cfg))
-    const run = startRun({ wid: A.id ?? null, sg: g.sg, unit: g.unit, cfg: g.cfg, stations, roundRest: g.roundRest }, Date.now())
+    const run = startRun({ wid: A.id ?? null, sg: g.sg, unit: g.unit, cfg: g.cfg, stations, roundRest: g.roundRest, box: boxOn(S()) && boxFits(g.cfg, g.roundRest) }, Date.now())
     set({ run, open: true, ask: null, result: null, pending: null })
     save(run)
     bookLock(run)
@@ -158,7 +162,10 @@ export const useCircuit = create((set, get) => ({
         if (MOBILE) disarmRestAlert()
         // The station the clock caught you in: its reps are asked for before the result is kept.
         const p = run.partial
-        if (p && run.stations[p.m]?.mode === 'reps' && (isCapped(run.cfg) || end.reason === 'stopped')) set({ ask: { m: p.m } })
+        const box = boxAsk(run)
+        if (box) set({ ask: { box }, open: true })
+        else if (isBox(run)) get().finish()
+        else if (p && run.stations[p.m]?.mode === 'reps' && (isCapped(run.cfg) || end.reason === 'stopped')) set({ ask: { m: p.m } })
         else get().finish()
       }
     }
@@ -188,7 +195,62 @@ export const useCircuit = create((set, get) => ({
     }, TICK_MS)
   },
 
-  done() { const run = get().run; if (run) { unlock(sound()); get().apply(doneStep(run, Date.now())) } },
+  done() {
+    const run = get().run
+    if (!run) return
+    unlock(sound())
+    get().apply((runStep(run)?.box ? boxDone : doneStep)(run, Date.now()))
+  },
+  /** "+1 round" and its undo, and "I have not finished" after a Finished tapped by mistake (lib/box.js). */
+  lap() { const run = get().run, next = boxLap(run, Date.now()); if (next !== run) { vibrate(40); set({ run: next }); save(next) } },
+  unlap() { const next = boxUnlap(get().run); set({ run: next }); save(next) },
+  reopen() {
+    const next = boxReopen(get().run)
+    if (!next || next.ended) return
+    set({ run: next, ask: null })
+    save(next)
+    bookLock(next)
+    get().loop()
+    get().tick()
+  },
+  /**
+   * The result of a run the box way: `{ rounds, reps }`, or `{ missed: [i] }` for an EMOM. It is
+   * written into the session as if every station had been ticked, then finished like any other run.
+   */
+  answer(said = {}) {
+    const { run, ask } = get()
+    if (!run?.ended || !ask?.box) return
+    if (ask.box === 'missed') {
+      const missed = said.missed || []
+      if (missed.length) {
+        const next = missOut(run, missed)
+        useStore.getState().update(s => {
+          const A = s.active
+          if (!A || (run.wid != null && A.id !== run.wid)) return
+          for (const x of run.log) if (missed.includes(x.i) && !x.skipped) untick(A.entries, run.stations[x.m], x.r)
+        })
+        set({ run: next })
+      }
+      set({ ask: null })
+      get().finish()
+    } else {
+      const { run: next, partialReps } = boxFill(run, ask.box === 'time' ? { rounds: run.cfg.rounds } : said)
+      useStore.getState().update(s => {
+        const A = s.active
+        if (!A || (run.wid != null && A.id !== run.wid)) return
+        for (const x of next.log) {
+          const st = next.stations[x.m]
+          // Minutes of cardio are not timed one by one here: the ones asked for.
+          const e = A.entries[st.idx]
+          const sec = st.mode === 'time' ? st.sec : st.mode === 'cardio' ? (Number(e?.sets?.find(q => q.min > 0)?.min ?? e?.target?.min) || 1) * 60 : 0
+          logStation(A.entries, st, x.r, { reps: x.reps, w: x.w ?? st.w, sec, at: x.to })
+        }
+      })
+      set({ run: next, ask: next.partial ? { m: next.partial.m } : null })
+      get().finish(partialReps)
+    }
+    ask.then?.()
+  },
   skip() { const run = get().run; if (run) get().apply(skipStep(run, Date.now())) },
   pause() {
     const run = get().run
@@ -259,8 +321,25 @@ export const useCircuit = create((set, get) => ({
   wrapUp() {
     const run = get().run
     if (run && !run.ended) get().apply(stopRun(run, Date.now()))
-    if (get().ask) get().finish(0)
+    const ask = get().ask
+    if (ask?.box === 'score') {
+      // Nobody is there to say it: the rounds that were tapped, and no score to be held against.
+      set({ run: { ...get().run, ended: 'stopped' }, ask: { box: 'score' } })
+      get().answer({ rounds: get().run.laps?.length || 0 })
+    } else if (ask?.box) { set({ ask: { box: ask.box } }); get().answer() }
+    else if (ask) get().finish(0)
     set({ open: false })
+  },
+  /**
+   * Finish tapped with a score still to be said: the clock stops, it is asked for, and `then` goes
+   * on with the finish. False when there is nothing to ask.
+   */
+  owes(then) {
+    const run = get().run
+    if (run && !run.ended && isBox(run)) get().apply(stopRun(run, Date.now()))
+    if (get().ask?.box !== 'score') return false
+    set({ ask: { box: 'score', then }, open: true })
+    return true
   },
 
   /** Throws the clock away (the workout ended or was discarded under it). */
@@ -273,6 +352,9 @@ export function restoreCircuit() {
   const A = S()?.active
   if (!run || !A || (run.wid != null && A.id !== run.wid)) { if (run) save(null); return false }
   useCircuit.setState({ run })
+  // The result of a run the box way is all there is of it, so that one is asked for again.
+  const box = boxAsk(run)
+  if (box) { useCircuit.setState({ ask: { box }, open: true }); return true }
   // It ended while the page was gone (the reps of the last station were never asked): keep what was done.
   if (run.ended) { useCircuit.getState().finish(0); return true }
   useCircuit.getState().loop()

@@ -23,6 +23,7 @@ nivel y el tiempo de cada persona. Todo son reglas, sin conexión y sin IA.
 | `frontend/src/lib/wod/source.ts` | Enlaces al código de esta versión y al openGym original |
 | `frontend/src/lib/gym/`, `views/Gym.jsx`, `views/StartAsk.jsx`, `components/gym/` | El plan de gimnasio y la pregunta inicial |
 | `frontend/src/lib/circuit.js` | Reloj de openGym, con el modo nuevo `fortime` |
+| `frontend/src/lib/box.js`, `components/wod/BoxClock.jsx` | El modo box del reloj |
 
 Los datos viven en una sola clave del perfil, `S.wod`. Las sesiones de la semana son rutinas
 normales en la cola de openGym (`S.queue`), así que Inicio, historial, widgets y avisos funcionan
@@ -43,6 +44,23 @@ sin saber nada de ciclos.
 - **Ausencias.** Si en la semana se entrenó algo, lo que falta se descarta y se avanza. Si no se
   entrenó nada, el ciclo espera. Tras más de 10 días (ajustable), la semana es un 20 % más suave.
 - **Dos sesiones de fuerza perdidas seguidas:** la semana siguiente empieza por fuerza.
+
+## El reloj en modo box (`box.js`)
+
+En AMRAP, For Time y EMOM no se marca nada durante el WOD: se ve el reloj con la lista entera y el
+resultado se dice al final. Es lo normal; "Marcar ejercicio a ejercicio" (en el perfil WOD y en la
+pantalla antes de iniciar el reloj) vuelve al modo de openGym. Se guarda en `S.wod.prefs.clock`.
+
+- **AMRAP**: al acabar, rondas completas y repeticiones sueltas. "+1 ronda" es opcional: propone el
+  número de rondas y da el tiempo de cada una.
+- **For Time**: "Terminado" guarda el tiempo. Si se tocó por error, el reloj sigue como si nada. Si se
+  acaba el tiempo límite, pregunta hasta dónde se llegó.
+- **EMOM**: avanza solo. Al final pregunta si faltó algún intervalo, salvo que se marcaran todos.
+- **Series**: `boxFill` convierte la respuesta en el registro que habría dejado marcarlo todo, así que
+  historial, WOD de referencia y adaptación no distinguen un modo de otro. No hay tiempo por ejercicio.
+- **Resultado pendiente**: se vuelve a pedir al abrir la app, al iniciar otro reloj y al terminar el
+  entrenamiento. Si lo termina un reloj de muñeca, queda como parado y no cuenta para comparar.
+- Un bloque con descanso entre rondas usa siempre el modo ejercicio a ejercicio.
 
 ## Adaptación (`adapt.ts`)
 
@@ -116,7 +134,7 @@ y que cientos de combinaciones siguen dando ciclos válidos.
 
 ## El plan de gimnasio
 
-En Plan, "Plan de gimnasio a medida" (`/plan/gym/new`) hace un plan tradicional de 8 semanas.
+En Plan, "Crear plan" y luego "Gimnasio" (`/plan/gym/new`) hace un plan tradicional de 8 semanas.
 
 - **Reparto** (`plan.ts`): 2 o 3 días, cuerpo entero; 4, torso y pierna; 5, torso, pierna, empuje,
   tirón y pierna; 6, empuje, tirón y pierna dos veces. Si el material o una molestia dejan una sesión
@@ -151,6 +169,12 @@ Linux y guarda en GitHub los dos secretos que indica. Haz copia de esa carpeta: 
 actualizar la app sin desinstalarla.
 
 El reloj Wear OS oficial no se empareja con esta app, porque exige el mismo identificador.
+
+En Garmin funciona la app oficial de openGym. Mientras corre el reloj de un bloque, el teléfono le manda
+solo el ejercicio en curso (`station` en `garmin-snapshot.ts`): los Garmin de 128 KB no siguen los
+avances del teléfono dentro de un bloque, y en un AMRAP ninguno sabía que había otra ronda. En modo box,
+en AMRAP y For Time nadie dice qué ejercicio toca, así que el reloj no avanza hasta el final. La cuenta
+atrás y las rondas no tienen pantalla en el reloj.
 
 ## Licencia
 

@@ -5229,8 +5229,10 @@ export function finishWorkoutSheet({ onDiscard } = {}) {
 // what the phone's Finish and save runs.
 // `end` and `auto` (lib/forgotten-workout.js): a workout that ended by itself is saved ending at
 // its last set plus the usual rest, marked as such, and can be reopened for 24 hours.
-export const finishWorkoutNow = (opts) => doFinishWorkout(opts && typeof opts === 'object' && !opts.nativeEvent ? opts : undefined)
-function doFinishWorkout({ end: endAt, auto, kcal } = {}) {
+export const finishWorkoutNow = (opts) => doFinishWorkout({ ...(opts && typeof opts === 'object' && !opts.nativeEvent ? opts : {}), now: true })
+function doFinishWorkout({ end: endAt, auto, kcal, now } = {}) {
+  // A WOD whose result was never said (lib/box.js) asks for it first, unless a watch or nobody finished it.
+  if (!now && useCircuit.getState().owes(() => doFinishWorkout())) return
   // A circuit's clock still running (store/useCircuit.js) stops first, so its result is saved too.
   useCircuit.getState().wrapUp()
   const st = S()

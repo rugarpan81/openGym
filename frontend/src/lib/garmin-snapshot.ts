@@ -24,7 +24,7 @@
 // Pure: lib/watch-sync.js makes it with every snapshot when the watch link says a Garmin is there
 // (status `garmin`), and the native bridge (the Connect IQ Mobile SDK on the phone: GarminLink in
 // android/app/src/ciq and ios/App/App) sends it as a Connect IQ dictionary.
-import type { GarminActiveIn, GarminEntry, GarminEntryIn, GarminLook, GarminSnapshot, LeanRow, ReadySession, WatchSnapshot, WatchSnapshotSettings } from '../types/watch.ts'
+import type { GarminActiveIn, GarminEntry, GarminEntryIn, GarminLook, GarminSnapshot, LeanRow, ReadySession, WatchActive, WatchSnapshot, WatchSnapshotSettings } from '../types/watch.ts'
 
 export const GARMIN_SNAPSHOT_VERSION = 1
 // Connect IQ hands a message to the app as one object in its memory; older watches give a watch
@@ -133,6 +133,24 @@ export function garminDoing (active: GarminActiveIn | null | undefined): number 
   return k < 0 ? -1 : garminUpNow({ ...active, cur: k })
 }
 
+/**
+ * The workout as a circuit's clock has it (lib/circuit.js): only the station on now, at `idx`. The
+ * phone runs the clock and moves on by itself, and the watches with little memory do not follow
+ * its ticks inside a block (Core.followTick): with nothing else in the window they have to. An
+ * AMRAP makes its rows as it goes, so its station gets the one it is on; else the watch takes the
+ * block for done and goes on to the next.
+ */
+function onClock (active: WatchActive, idx: number): WatchActive {
+  const e = active.entries[idx]!
+  if (e.sets.length && e.sets.every(s => s.done)) {
+    const { at: _at, sid: _sid, ...row } = e.sets[e.sets.length - 1]!
+    const entries = [...active.entries]
+    entries[idx] = { ...e, sets: [...e.sets, { ...row, done: false }] }
+    return { ...active, cur: idx, entries }
+  }
+  return { ...active, cur: idx }
+}
+
 /** Work sets done and in all, and the volume so far, over the whole workout. */
 export function garminTotals (active: GarminActiveIn | null | undefined): { progress: [number, number]; volume: number } {
   let done = 0, all = 0, volume = 0
@@ -181,9 +199,9 @@ const shortName = <E extends { name?: string }>(e: E): E => ({ ...e, name: cutNa
  * asks the phone to start it), then the block after the one up now (whole: half a superset would
  * be done in the wrong order), long names, and last of all the members of the superset up now
  * that come furthest after it (#1471: a six-exercise circuit did not fit). The exercise up now
- * always stays, with every set.
+ * always stays, with every set. `station`: the exercise a circuit's clock is on, sent alone.
  */
-export function garminSnapshot (snap: WatchSnapshot | null | undefined, { max = GARMIN_MAX_BYTES }: { max?: number } = {}): GarminSnapshot {
+export function garminSnapshot (snap: WatchSnapshot | null | undefined, { max = GARMIN_MAX_BYTES, station = null }: { max?: number; station?: number | null } = {}): GarminSnapshot {
   const st: WatchSnapshotSettings = snap?.settings || {}
   const show: NonNullable<WatchSnapshotSettings['show']> = st.show || {}
   const out: GarminSnapshot = {
@@ -204,17 +222,18 @@ export function garminSnapshot (snap: WatchSnapshot | null | undefined, { max = 
     active: null,
     ready: null,
   }
-  const A = snap?.active
+  const clock = station != null && !!snap?.active?.entries?.[station]
+  const A = clock ? onClock(snap!.active!, station) : snap?.active
   // where the exercise up now is in the whole workout (its `i`): never cut
   let upNow = -1
   if (A && Array.isArray(A.entries)) {
-    const win = garminWindow(A)
-    const { progress, volume } = garminTotals(A)
+    const win = clock ? [station] : garminWindow(A)
+    const { progress, volume } = garminTotals(clock ? snap!.active : A)
     // The Garmin watch has no Muscles page and shows no session note: both would only cost bytes
     // (a long note filled the snapshot the watch has little room for, #1729).
     const { entries, muscleNames, note: _note, ...rest } = A
     out.active = { ...rest, count: entries.length, progress, volume, entries: win.map(i => ({ ...leanEntry(slim(entries[i]!, 'muscles'), A.unit), i })) }
-    upNow = garminUpNow(A)
+    upNow = clock ? station : garminUpNow(A)
   }
   const R = snap?.ready
   if (R) {

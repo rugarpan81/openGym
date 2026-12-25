@@ -18,12 +18,15 @@ import { stationsOf } from '../lib/circuit.js'
 import { modeOf, fmtMetres } from '../lib/history.ts'
 import Media, { Thumb } from './Media.jsx'
 import Icon from './Icon.jsx'
-import { Button } from './ui.jsx'
+import { Button, Row, Switch } from './ui.jsx'
+import { BoxRunning, BoxAsk } from './wod/BoxClock.jsx'
+import { boxFits, boxOn, isBox } from '../lib/box.js'
+import { saveWod, wodOf } from '../lib/wod/cycle.ts'
 
-const nameOf = id => (EXIDX[id] ? exerciseNameText(EXIDX[id]) : String(id ?? ''))
+export const nameOf = id => (EXIDX[id] ? exerciseNameText(EXIDX[id]) : String(id ?? ''))
 
 /** "12 reps · 20 kg", "0:30", "2 min": what one round of a station asks for. */
-function targetLine(S, st, now) {
+export function targetLine(S, st, now) {
   if (!st) return ''
   const s = now || st
   if (st.mode === 'time') return st.sec > 0 ? fmtClock(st.sec) : ''
@@ -34,7 +37,7 @@ function targetLine(S, st, now) {
 }
 
 // The ring: a full circle is the step, the arc what is left of it. Updated with the clock.
-function Ring({ frac, phase }) {
+export function Ring({ frac, phase }) {
   const R = 46, C = 2 * Math.PI * R
   return <svg className="cp-ring" viewBox="0 0 100 100" aria-hidden="true">
     <circle cx="50" cy="50" r={R} className="cp-ring-bg" />
@@ -43,7 +46,7 @@ function Ring({ frac, phase }) {
   </svg>
 }
 
-function useNow(running) {
+export function useNow(running) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!running) return
@@ -53,7 +56,7 @@ function useNow(running) {
   return running ? now : Date.now()
 }
 
-function VoiceToggle() {
+export function VoiceToggle() {
   const on = useStore(s => s.S.spokenCues === true)
   return <button type="button" className="iconbtn cp-voice" aria-pressed={on} aria-label={t('Spoken cues')} title={t('Spoken cues')}
     onClick={() => useStore.getState().update(s => { s.spokenCues = !on })}>
@@ -85,6 +88,9 @@ function Ready({ S, close }) {
       <span className="cp-st-m"><span className="cp-st-n">{nameOf(st.id)}</span>
         <span className="cp-st-s">{st.mode === 'time' && ['intervals', 'emom'].includes(g.cfg.mode) ? '' : g.cfg.scheme && st.mode === 'reps' ? [g.cfg.scheme.join('-'), st.w > 0 ? `${fmtNum(viewRow(S, st.id, { w: st.w }).w)} ${exUnitOf(S, st.id)}` : ''].filter(Boolean).join(' · ') : targetLine(S, st)}</span></span>
     </li>)}</ol>
+    {/* How to use the clock (lib/box.js): asked where it matters, kept for the next ones. */}
+    {boxFits(g.cfg, g.roundRest) && <div className="bx-way"><Row title={t('Mark exercise by exercise')} subtitle={t('Off: just the clock, and your result at the end.')}>
+      <Switch checked={!boxOn(S)} onChange={on => useStore.getState().update(s => { saveWod(s, { prefs: { ...wodOf(s).prefs, clock: on ? 'station' : 'box' } }) })} /></Row></div>}
     <div className="cp-ready-go">
       <Button variant="primary" icon="play" onClick={() => useCircuit.getState().start()}>{t('Start the clock')}</Button>
     </div>
@@ -259,8 +265,10 @@ export default function CircuitPlayer() {
   }, [open])
   if (!open || !S?.active && !result) return null
   return <div ref={box} className="cp-screen" role="dialog" aria-modal="true" aria-label={t('Circuit timer')} tabIndex={-1}>
-    {ask && run ? <Ask S={S} run={run} m={ask.m} />
+    {ask?.box && run ? <BoxAsk run={run} />
+      : ask && run ? <Ask S={S} run={run} m={ask.m} />
       : result && run ? <Result S={S} run={run} result={result} close={close} />
+      : run && !run.ended && isBox(run) ? <BoxRunning S={S} run={run} close={close} />
       : run && !run.ended ? <Running S={S} run={run} close={close} />
       : <Ready S={S} close={close} />}
   </div>

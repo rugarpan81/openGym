@@ -176,12 +176,20 @@ export default function Plan() {
         { icon: 'qr', label: t('Scan a QR code'), sub: t('A routine from a friend’s phone, the website or the poster by the squat rack.'), onClick: () => import('../components/ScanCode.jsx').then(m => m.scanQrCode()) },
         { icon: 'clipboard', label: t('Load starter plan'), onClick: starterPlanSheet },
         { icon: 'history', label: t('Routine from a past workout'), disabled: !routineSources(S.workouts, 1).length, onClick: () => routineFromWorkoutSheet(id => nav('/plan/r/' + id)) },
-        { icon: 'dumbbell', label: t('Gym plan made for you'), sub: t('8 weeks from a few questions: goal, days, time and what you have.'), onClick: () => nav('/plan/gym/new') },
         { icon: 'kettlebell', label: t('WOD cycle'), sub: t('4 to 12 weeks written for your kit, your level and your time.'), onClick: () => nav('/plan/wod') },
         { icon: 'calendar', label: t('Programmes'), sub: t('Your routines as a block of weeks, with starter programmes to try.'), onClick: () => nav('/plan/programmes') },
       ],
     })
   }
+  // The three ways to a plan, in sight: behind the share icon nobody found them.
+  const openCreate = () => menuSheet({
+    title: t('How do you want to train?'),
+    items: [
+      { icon: 'dumbbell', label: t('Gym'), sub: t('8 weeks from a few questions: goal, days, time and what you have.'), onClick: () => nav('/plan/gym/new') },
+      { icon: 'kettlebell', label: t('WOD'), sub: t('4 to 12 weeks written for your kit, your level and your time.'), onClick: () => nav(S.wod?.cycle ? '/plan/wod' : '/plan/wod/new') },
+      { icon: 'pencil', label: t('My own plan'), sub: t('Starts an empty routine: you pick the exercises.'), onClick: () => newRoutine(update, nav) },
+    ],
+  })
   const pickFile = ev => { const f = ev.target.files[0]; ev.target.value = ''; importPlanFile(f) }
 
   const mode = scheduleModeOf(S)
@@ -189,11 +197,13 @@ export default function Plan() {
   const progChip = programmeChip(S)
 
   return <div className="narrow plan">
-    <div className="hdr">
+    {/* With the Coach's button too, the buttons take a line of their own on a phone. */}
+    <div className="hdr" style={showCoach ? { flexWrap: 'wrap' } : undefined}>
       <SeasonDeco spot="header-bats" />
       <div><h1>{t('Plan')}</h1><div className="sub">{mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</div></div>
-      <div className="hdr-actions">
+      <div className="hdr-actions" style={showCoach ? { flex: '0 1 auto', flexWrap: 'wrap' } : undefined}>
         {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
+        <Button size="sm" variant="tinted" icon="plus" onClick={openCreate}>{t('Create plan')}</Button>
         <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
       </div>
     </div>
