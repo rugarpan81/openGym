@@ -15,7 +15,10 @@ export const isLoaded = (id: string | null): boolean => !!id && /barbell|dumbbel
 
 /** A workout saved before the lines were kept has the text: it is read again. */
 function reread(box: BoxRecord): BoxResult[] {
-  return readBoxText(box.text).parts.map((part, p): BoxResult => ({
+  const parts = readBoxText(box.text).parts
+  // Read in other parts than when it was saved: the results would go to the wrong ones.
+  if (parts.length !== box.parts.length) return box.parts
+  return parts.map((part, p): BoxResult => ({
     kind: part.kind, title: part.title, clock: part.clock, blocks: part.blocks.map(b => b.label), res: box.parts[p]?.res || {},
     lines: part.blocks.flatMap((block, b) => block.moves.map((m): BoxLine => {
       const pick = box.picks?.[lineKey(m)]

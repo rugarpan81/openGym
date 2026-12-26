@@ -453,6 +453,7 @@ export default {
   'I did not do it': 'No lo he hecho',
   'Sets you did': 'Series que has hecho',
   'Rounds you did': 'Rondas que has hecho',
+  'Now': 'Ahora',
   'Which one did you do?': '¿Cuál has hecho?',
   '{0} per set': '{0} por serie',
   'Change the reps': 'Cambiar las repeticiones',

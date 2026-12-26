@@ -67,6 +67,11 @@ describe('clocks and parts', () => {
     expect(lengthOf(p)).toBe(9 * 60)
     expect(setsOf('STRENGTH: BACK SQUAT - EVERY 1:30\n5-5-3-3-1-1 (RIR1-2)', '0043')).toEqual([5, 5, 3, 3, 1, 1])
   })
+  it('keeps a cash-in on its line when the rounds are already said', () => {
+    const once = (text: string) => readBoxText(text).parts[0]!.blocks[0]!.moves.map(m => !!m.once)
+    expect(once('WOD: 3 rounds for time\nCash in: 400 m Run\n10 Burpees\n12 Pull ups')).toEqual([true, false, false])
+    expect(once('WOD: 3 rounds for time\nCash in: 400 m Run\n10 Burpees\nThen:\n12 Pull ups')).toEqual([true, true, false])
+  })
   it('counts a buy-in once, not in every round', () => {
     const text = 'WOD: 4 rounds for time\nBuy in: 50 Burpees\nThen:\n10 Pull ups'
     expect(setsOf(text, '1160')).toEqual([50])

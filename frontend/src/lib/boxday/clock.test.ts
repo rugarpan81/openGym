@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { clockFits, startBoxRun, turnAt, turnsReached } from './clock.ts'
+import { clockFits, hasEnd, resultOf, startBoxRun, turnAt, turnsReached } from './clock.ts'
 import { readBoxText } from './read.ts'
-import { leftOf, lockCues, pauseRun, resumeRun, runStep, skipStep, stopRun, tickRun } from '../circuit.js'
+import { boxDone, boxReopen } from '../box.js'
+import { elapsedOf, leftOf, lockCues, pauseRun, resumeRun, runStep, skipStep, stepAt, stepCount, stopRun, tickRun } from '../circuit.js'
 
 const wod = (text: string) => readBoxText(text).parts.at(-1)!
 const TWO = wod('WOD : 2 x AMRAP 8´ - Rest 3´ btw amrap\nA) 10 Goblet Squat (24/16)\n10 Push-Ups *\nB) 10 Burpees\n1 Rope climb\n*Advanced: HSPU')
@@ -29,6 +30,20 @@ describe('the clock of a pasted AMRAP', () => {
     expect([at(one, 729), at(one, 730)]).toEqual([['work', 0, 1], 'end'])
     expect(at(wod('WOD: AMRAP 5´\nA) 10 Burpees\nB) 10 Air squat'), 310)).toEqual(['work', 1, 300])
   })
+  it('gives each its own length and its own rest', () => {
+    const steps = (text: string) => { const p = wod(text), run = startBoxRun(p); expect(clockFits(p), text).toBe(true); return Array.from({ length: stepCount(run.cfg, run.stations.length, run.stations) - 1 }, (_, i) => stepAt(run.cfg, run.stations, i + 1)!.sec! / 60) }
+    expect(steps('WOD:\nAMRAP A 5´\n10 Burpees\nAMRAP B 8´\n10 Air squat')).toEqual([5, 8])
+    expect(steps('WOD:\nA) AMRAP 5´\n10 Burpees\nRest 2´\nB) AMRAP 8´\n10 Air squat\nRest 3´\nC) AMRAP 5´\n10 Pull ups')).toEqual([5, 2, 8, 3, 5])
+    expect(steps('WOD:\nAMRAP 5´\n10 Burpees\nRest 2´\nAMRAP 8´\n10 Air squat\nRest 3´\nAMRAP 3´\n10 Pull ups')).toEqual([5, 2, 8, 3, 3])
+    expect(steps('WOD: AMRAP 5´-4´-3´, rest 1´\nA) 10 Burpees\nB) 10 Air squat\nC) 10 Pull ups')).toEqual([5, 1, 4, 1, 3])
+    expect(steps('WOD: AMRAP 3-6-9\n10 Burpees\nRest 1´')).toEqual([3, 1, 6, 1, 9])
+    expect(steps('WOD: 2 rounds, rest 2´\nAMRAP A 5´\n10 Burpees\nAMRAP B 3´\n10 Air squat')).toEqual([5, 2, 3, 2, 5, 2, 3])
+  })
+  it('does not guess: lengths that are not one for each, or two AMRAPs with no rest said', () => {
+    expect(clockFits(wod('WOD: AMRAP 5´-4´-3´\nA) 10 Burpees\nB) 10 Air squat'))).toBe(false)
+    expect(readBoxText('WOD: AMRAP 5\n10 Burpees\nAMRAP 8\n10 Air squat').parts).toHaveLength(2)
+    expect(wod('WOD: AMRAP 8 - 10 Burpees').clock).toMatchObject({ cap: 480, sets: 1 })
+  })
   it('stands still when paused, and a rest can be cut short', () => {
     let run = pauseRun(tickRun(startBoxRun(TWO, 0), 100e3).run, 100e3)
     run = resumeRun(run, 160e3)
@@ -44,9 +59,51 @@ describe('the clock of a pasted AMRAP', () => {
     const plan = lockCues(startBoxRun(TWO, 0), { work: (n: string) => 'go ' + n, rest: (n: string) => 'rest ' + n, end: () => 'end' }, (id: string) => id)!
     expect([plan.at, plan.title, plan.cues]).toEqual([10e3, 'go A', [{ dt: 480e3, title: 'rest B' }, { dt: 660e3, title: 'go B' }, { dt: 1140e3, title: 'end' }]])
   })
-  it('is only for AMRAPs it can keep right', () => {
+  it('is only for what it can keep right', () => {
     expect(clockFits(TWO)).toBe(true)
     expect(clockFits(wod('Warm up: AMRAP 6´\n10 air squat'))).toBe(true)
-    for (const t of ['WOD: For time\n10 Burpees', 'WOD: EMOM 10´\n10 Burpees', 'WOD:\nAMRAP A\n10 Burpees', 'WOD: AMRAP 90´\n10 Burpees', 'WOD:\nAMRAP A 5´\n10 Burpees\nAMRAP B 8´\n10 Air squat']) expect(clockFits(wod(t)), t).toBe(false)
+    for (const t of ['WOD: For time\n10 Burpees', 'WOD: EMOM 10´\n10 Burpees', 'WOD: every 3´ x 5 rounds, cap 2:15\n10 Burpees']) expect(clockFits(wod(t)), t).toBe(true)
+    for (const t of ['WOD: EMOM 120´\n10 Burpees', 'WOD: every 2´ x 5 rounds, cap 6´\n10 Burpees', 'Strength: 5 sets\n5 Back Squat', 'WOD:\nAMRAP A\n10 Burpees', 'WOD: AMRAP 90´\n10 Burpees']) expect(clockFits(wod(t)), t).toBe(false)
   })
+})
+
+describe('the clock of a pasted EMOM', () => {
+  const emom = (part: typeof TWO, sec: number) => { const { run } = tickRun(startBoxRun(part, 0), sec * 1000); const s = runStep(run); return run.ended ? 'end' : [s!.k, run.stations[s!.m]!.b, leftOf(run, sec * 1000)] }
+  const stopped = (part: typeof TWO, sec: number) => resultOf(part, stopRun(startBoxRun(part, 0), sec * 1000).run)
+
+  it('gives each minute its block, the rest too', () => {
+    const p = wod('WOD: EMOM 12\n1. 10 burpees\n2. 12 cal row\n3. Rest')
+    expect([5, 10, 70, 130, 190].map(s => emom(p, s))).toEqual([['prep', 0, 5], ['work', 0, 60], ['work', 1, 60], ['work', 2, 60], ['work', 0, 60]])
+    expect(startBoxRun(p).stations.map(s => !!s.rest)).toEqual([false, false, true])
+    expect([emom(p, 729), emom(p, 730)]).toEqual([['work', 2, 1], 'end'])
+  })
+  it('lasts what the text says when the blocks do not fit in it', () => {
+    const p = wod('WOD: EMOM 10´\n1. 10 burpees\n2. 12 cal row\n3. 10 air squat')
+    expect([emom(p, 609), emom(p, 610)]).toEqual([['work', 0, 1], 'end'])
+  })
+  it('says how many rounds were done', () => {
+    const p = wod('WOD: EMOM 10´\n10 Burpees')
+    expect([stopped(p, 10 + 250), resultOf(p, tickRun(startBoxRun(p, 0), 9e6).run)]).toEqual([{ rounds: 4 }, { rounds: 10 }])
+  })
+  it('rings to the end of a long one with the phone asleep', () => {
+    const plan = lockCues(startBoxRun(wod('WOD: EMOM 30´\n10 Burpees'), 0), { work: () => 'go', rest: () => 'rest', end: () => 'end' }, (id: string) => id)!
+    expect([plan.cues.length, plan.cues.at(-1)]).toEqual([30, { dt: 1800e3, title: 'end' }])
+  })
+})
+
+describe('the clock of a pasted "for time"', () => {
+  const p = wod('WOD: For time, cap 75´\n50 Burpees')
+  it('counts up, and keeps the time without the pause', () => {
+    let run = resumeRun(pauseRun(tickRun(startBoxRun(p, 0), 60e3).run, 60e3), 90e3)
+    expect([elapsedOf(run, 90e3), leftOf(run, 90e3)]).toEqual([50, 75 * 60 - 50])
+    run = boxDone(run, 100.9e3).run
+    expect(resultOf(p, run)).toEqual({ done: true, sec: 60 })
+    expect(elapsedOf(boxReopen(run), 110e3)).toBe(70)
+  })
+  it('ends at the cap, or never without one', () => {
+    expect(resultOf(p, tickRun(startBoxRun(p, 0), 9e6).run)).toEqual({ done: false })
+    const free = startBoxRun(wod('WOD: For time\n50 Burpees'), 0)
+    expect([hasEnd(free), tickRun(free, 5400e3).run.ended]).toEqual([false, null])
+  })
+  it('says nothing of a warm-up', () => expect(resultOf({ ...p, kind: 'warm' }, boxDone(tickRun(startBoxRun(p, 0), 60e3).run, 60e3).run)).toBeNull())
 })

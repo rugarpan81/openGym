@@ -14,11 +14,13 @@ import { matchName, plainName } from './names.ts'
 export type PartKind = 'warm' | 'strength' | 'skill' | 'wod' | 'cool'
 export type Clock =
   /** `sets` of them, `rest` seconds between; with more blocks, each its own AMRAP in turn. */
-  | { mode: 'amrap'; cap: number; sets: number; rest: number }
+  /** `caps`, `rests`: turn by turn, when they are not all the same. */
+  | { mode: 'amrap'; cap: number; sets: number; rest: number; caps?: number[]; rests?: number[] }
   /** `ladder` n: 1, then 2-1, then 3-2-1, up to n. */
   | { mode: 'fortime'; rounds: number; cap: number; scheme?: number[]; ladder?: number }
   /** A turn every `every` seconds, the blocks in turn, `rounds` times through all of them. */
-  | { mode: 'every'; every: number; rounds: number; cap: number }
+  /** `turns`: how many there are when they do not come to whole rounds ("EMOM 10´" of three). */
+  | { mode: 'every'; every: number; rounds: number; cap: number; turns?: number }
   | { mode: 'onoff'; on: number; off: number; rounds: number; cap: number }
   | { mode: 'sets'; rounds: number; rest: number; cap: number }
   | { mode: 'list' }
@@ -42,7 +44,7 @@ export interface Opt {
   h?: [number, number]
 }
 export interface Move { raw: string; opts: Opt[]; notes: string[]; /** Joined to the one before: a complex. */ plus?: boolean; /** Before or after the rounds, not in each: "Cash in". */ once?: boolean }
-export interface Block { label: string; /** Its own length when it is not the others': "AMRAP B 8´". */ cap?: number; /** Turns it lasts: "3´ - 4´ - 5´) 600 m Run". */ span?: number; moves: Move[]; notes: string[]; /** A turn of the clock to rest in: "3´) Rest". */ rest?: boolean }
+export interface Block { label: string; /** Its own length when it is not the others': "AMRAP B 8´". */ cap?: number; /** The rest written after it, in seconds. */ after?: number; /** Turns it lasts: "3´ - 4´ - 5´) 600 m Run". */ span?: number; moves: Move[]; notes: string[]; /** A turn of the clock to rest in: "3´) Rest". */ rest?: boolean }
 export interface Part { kind: PartKind; title: string; clock: Clock; blocks: Block[]; notes: string[]; unread: string[]; /** "21-15-9" on some lines only, and no rounds in the text: whoever did it has to look. */ mixed?: true }
 export interface BoxText { title: string; parts: Part[] }
 
@@ -76,7 +78,7 @@ export function secondsOf(s: string, bare = 60): number {
 
 /* ---------- a clock ---------- */
 
-interface Found { amrap?: number; sets?: number; every?: number; total?: number; on?: number; off?: number; rounds?: number; cap?: number; scheme?: number[]; ladder?: number; fortime?: boolean; rest?: number; left: string }
+interface Found { amrap?: number; /** "AMRAP 5´-4´-3´". */ caps?: number[]; sets?: number; every?: number; total?: number; on?: number; off?: number; rounds?: number; cap?: number; scheme?: number[]; ladder?: number; fortime?: boolean; rest?: number; left: string }
 const T = (src: string): RegExp => new RegExp(src.replace(/TIME/g, TIME), 'i')
 
 /** Every piece of a clock in a line, and what is left of it. */
@@ -93,7 +95,9 @@ export function clockIn(line: string): Found {
   take(T(String.raw`(?:rest|descans[oa]r?)\s*[:.-]?\s*(TIME)(?:\s*(?:btw|between|entre|x)\s*(?:amraps?|rounds?|sets?|series|rondas?)?)?|(TIME)\s*(?:rest|descanso)\b`), m => { f.rest = secondsOf(m[1] || m[2]!) })
   take(T(String.raw`(TIME)\s*(?:on|work|trabajo)\b\s*(?:[x/:,.+-]\s*)*(TIME)\s*(?:off|rest|descanso)\b`), m => { f.on = secondsOf(m[1]!); f.off = secondsOf(m[2]!) })
   take(/\btabata\b/i, () => { f.on = 20; f.off = 10; f.rounds = 8 })
-  take(T(String.raw`(?:(\d+)\s*x\s*)?(?:amrap\s*(?:de|of|in|en|:|-)?\s*(TIME|\d+)|(TIME)\s*amrap)`), m => { f.amrap = secondsOf(m[2] || m[3]!); if (m[1]) f.sets = Number(m[1]) })
+  // Bare figures are lengths when there are three or more: "AMRAP 8 - 10 burpees" is one.
+  take(T(String.raw`\bamraps?\s*:?\s*(TIME(?:\s*[-/]\s*TIME)+|\d+(?:\s*[-/]\s*\d+)+\s*[-/]\s*(?:TIME|\d+))(?=\s*(?:$|[,;:.(/-]))`), m => { f.caps = m[1]!.split(/[-/]/).map(x => secondsOf(x)); f.amrap = f.caps[0]! })
+  if (!f.caps) take(T(String.raw`(?:(\d+)\s*x\s*)?(?:amrap\s*(?:de|of|in|en|:|-)?\s*(TIME|\d+)|(TIME)\s*amrap)`), m => { f.amrap = secondsOf(m[2] || m[3]!); if (m[1]) f.sets = Number(m[1]) })
   take(T(String.raw`\be(\d*)mom\b\s*(?:de|of|:|-|x|for)?\s*(TIME|\d+)?`), m => { f.every = (Number(m[1]) || 1) * 60; if (m[2]) f.total = secondsOf(m[2]) })
   take(T(String.raw`\b(?:every|cada)\s*(TIME|\d+)`), m => { f.every = secondsOf(m[1]!) })
   take(/\b(12 days|days? of|12 dias|dias de navidad|ladder|escalera)\b/i, () => { f.ladder = 1; f.fortime = true })
@@ -121,13 +125,23 @@ const seqRounds = (p: Part): number => {
   return n.every(x => x === n[0]) ? n[0] || 0 : -1
 }
 
+function amrapOf(f: Found, p: Part, cap: number, sets: number, rest: number): Clock {
+  const n = Math.max(1, p.blocks.length)
+  if (f.caps && n === 1) sets = f.caps.length
+  // More lengths than blocks, or fewer: which is whose is not known.
+  else if (f.caps && f.caps.length !== n) cap = 0
+  const turns = Array.from({ length: sets * n }, (_, i) => i)
+  const caps = turns.map(i => (cap && f.caps ? f.caps[i % f.caps.length]! : p.blocks[i % n]?.cap || cap))
+  const rests = turns.slice(1).map(i => p.blocks[(i - 1) % n]?.after ?? rest)
+  return { mode: 'amrap', cap, sets, rest, ...(caps.some(x => x !== cap) ? { caps } : {}), ...(rests.some(x => x !== rest) ? { rests } : {}) }
+}
 /** The clock of a part from what its lines said, once its blocks are known. */
 function clockOf(f: Found, p: Part): Clock {
   const turns = turnsOf(p)
   const cap = f.cap || 0
   // "AMRAP A", "AMRAP B": each its own, taken in turn, under "2 rounds, 4 on, 2 off" or with its own time
-  if (f.ladder === 2 && !f.sets) return { mode: 'amrap', cap: f.on || f.amrap || 0, sets: f.rounds || 1, rest: f.off || f.rest || 0 }
-  if (f.amrap) return { mode: 'amrap', cap: f.amrap, sets: Math.max(1, Math.round((f.sets || 1) / (f.sets && f.sets >= turns ? turns : 1))), rest: f.rest || 0 }
+  if (f.ladder === 2 && !f.sets) return amrapOf(f, p, f.on || f.amrap || 0, f.rounds || 1, f.off || f.rest || 0)
+  if (f.amrap) return amrapOf(f, p, f.amrap, Math.max(1, Math.round((f.sets || 1) / (f.sets && f.sets >= turns ? turns : 1))), f.rest || 0)
   if (f.on) return { mode: 'onoff', on: f.on, off: f.off || 0, rounds: f.rounds || 1, cap }
   if (f.every) {
     const all = f.total || (!f.rounds ? cap : 0)
@@ -136,7 +150,8 @@ function clockOf(f: Found, p: Part): Clock {
     let rounds = f.rounds || (!all && seq) || Math.max(1, Math.round(all / f.every / turns))
     // "Every 1:15 x 9 rounds" of A, B and C is nine turns, three of each: nine of each would be a session of its own.
     if (f.rounds && !all && !cap && turns > 1 && rounds % turns === 0 && f.every * rounds * turns > 25 * 60) rounds /= turns
-    return { mode: 'every', every: f.every, rounds, cap }
+    const said = Math.round(all / f.every)
+    return { mode: 'every', every: f.every, rounds, cap, ...(!f.rounds && said > 0 && said !== rounds * turns ? { turns: said } : {}) }
   }
   if (f.ladder) return { mode: 'fortime', rounds: 1, cap, ladder: p.blocks[0]?.moves.length || 1 }
   if (f.scheme && p.kind !== 'strength') return { mode: 'fortime', rounds: f.scheme.length, cap, scheme: f.scheme }
@@ -339,7 +354,8 @@ export function readBoxText(text: string): BoxText {
     const name = titleOf(left.replace(new RegExp(TIME, 'gi'), ' ').replace(/\b(?:on|off)\b/gi, ' '))
     if (/[a-zñ]{2}/i.test(name.replace(BITS, ''))) part.title = [part.title, name].filter(Boolean).join(' ')
   }
-  for (const row of marks(String(text || '').slice(0, TEXT_MAX)).split(/\r?\n/)) {
+  const rows = marks(String(text || '').slice(0, TEXT_MAX)).split(/\r?\n/)
+  for (const [at0, row] of rows.entries()) {
     let line = row.replace(/^[\s•·▪►>_=-]+/, '').trim()
     if (!line || /^[^a-z0-9ñ*(]+$/i.test(line)) continue
     const head = HEADS.find(([, re]) => re.test(line))
@@ -397,7 +413,7 @@ export function readBoxText(text: string): BoxText {
     if (set && !block.moves.length) { (loose ??= []).push(Number(set[1])); part.notes.push(tidy(line)); continue }
     if (/^\(.*\)\s*(?:rir[\s\d-]*)?$/i.test(line) || /^(?:rest|descans)/i.test(line) || T('^TIME\\s*(?:de\\s+)?(?:rest|descanso)\\b').test(line)) {
       const f = clockIn(line)
-      if (f.rest) { found.rest = f.rest; continue }
+      if (f.rest) { found.rest = f.rest; if (found.amrap && block.moves.length) block.after = f.rest; continue }
       if (isClock(f) && !titleOf(f.left)) { learn(part, f); continue }
       const note = tidy(line.replace(/^\(|\)$/g, ''))
       const m = block.moves.at(-1)
@@ -456,10 +472,18 @@ export function readBoxText(text: string): BoxText {
       if (turn && f.amrap && found.amrap && found.amrap !== f.amrap) { block.cap = f.amrap; block.notes.push(tidy(line)); continue }
       once = ''
       const clocks = !!(f.amrap || f.every || f.on)
-      if (clocks && !turn && !at && block.moves.length && !block.label) {
+      if (clocks && !turn && !at && block.moves.length && (!block.label || /^AMRAP/.test(block.label))) {
         const plain = block.moves.every(m => m.opts.every(o => !hasDose(o)))
         // "Back squat" and its clock under it: the name of what comes next, not one more movement
         if (plain && (part.kind === 'strength' || part.kind === 'skill') && !found.amrap && !found.every && !found.on) { part.title = [part.title, ...block.moves.map(m => m.raw)].filter(Boolean).join(' '); block.moves = [] }
+        // "AMRAP 5´", "Rest 2´", "AMRAP 8´": one clock, with a block for each.
+        else if (found.amrap && f.amrap && block.after && !f.caps && !found.caps && !f.sets && !found.sets && !found.rounds && !f.rounds) {
+          part.blocks.forEach((b, i) => { b.label = `AMRAP ${i + 1}` })
+          const name = titleOf(f.left)
+          part.blocks.push(block = { label: `AMRAP ${part.blocks.length + 1}`, moves: [], notes: /[a-zñ]{2}/i.test(name) ? [name] : [], ...(f.amrap !== found.amrap ? { cap: f.amrap } : {}) })
+          if (f.rest) found.rest = f.rest
+          continue
+        }
         // A second clock with movements of its own is another part
         else if (found.amrap || found.every || found.on) { learn(open(part.kind), f); continue }
       }
@@ -503,6 +527,8 @@ export function readBoxText(text: string): BoxText {
     if (hint) moves[0]!.notes.push(hint)
     if (found.ladder === 1 && ladderAt) moves.forEach(m => m.opts.forEach(o => { if (!o.n) { o.n = [ladderAt, ladderAt]; o.unit = 'reps' } }))
     if (once) { moves.forEach(m => { m.once = true }); moves[0]!.notes.unshift(once) }
+    // "3 rounds", "Cash in: 400 m run", "10 burpees": the burpees are in the rounds, unless a "Then" comes to say where they begin.
+    if (lead && (found.rounds || found.scheme) && !rows.slice(at0 + 1).some(r => /^\W*(?:then|luego|despu[eé]s|directly|remaining)\b/i.test(r))) once = ''
     if (steps) for (const m of moves) for (const o of m.opts) if (!hasDose(o)) { o.seq = steps; o.unit = 'reps' }
     block.moves.push(...moves)
   }
@@ -515,7 +541,10 @@ export function lengthOf(p: Part): number {
   const c = p.clock, turns = turnsOf(p)
   if (c.mode === 'list') return 0
   // A rest with a single AMRAP is taken inside it.
-  if (c.mode === 'amrap') return c.sets * turns * c.cap + (c.sets * turns - 1) * c.rest
+  if (c.mode === 'amrap') {
+    const sum = (list: number[]): number => list.reduce((n, x) => n + x, 0)
+    return (c.caps ? sum(c.caps) : c.sets * turns * c.cap) + (c.rests ? sum(c.rests) : (c.sets * turns - 1) * c.rest)
+  }
   if (c.mode === 'every') return c.every * c.rounds * turns
   if (c.mode === 'onoff') return c.rounds * turns * (c.on + c.off)
   return c.cap

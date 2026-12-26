@@ -122,8 +122,8 @@ export default function BoxDay() {
   const [draft, setDraft] = useState(() => loadDraft() || emptyDraft(recall(useStore.getState().S).which))
   const [writing, setWriting] = useState(() => !draft.text.trim())
   useEffect(() => { keepDraft(draft) }, [draft])
-  const clock = useBoxRun(draft, setDraft)
   const day = useMemo(() => readBoxText(draft.text), [draft.text])
+  const clock = useBoxRun(draft, setDraft, day.parts)
   const mem = useMemo(() => recall(S), [S])
   const today = todayISO()
   const date = draft.d || today
@@ -190,7 +190,7 @@ export default function BoxDay() {
       return <Section key={p} title={[partName(part.kind), part.title].filter(Boolean).join(' · ')}>
         <span className="bday-sub">{clockText(part.clock, Math.max(1, part.blocks.length)) || t('No clock in the text')}</span>
         {clockFits(part) && (!clock.kept || clock.kept.p === p) && <div className="wod-pad"><Button variant="tinted" icon="stopwatch" onClick={() => (clock.kept ? clock.setOpen(true) : startClock(p))}>{clock.kept ? t('Back to the clock') : t('Start the clock')}</Button></div>}
-        {clock.kept?.p === p && <BoxDayClock clock={clock} part={part} lines={lines} scores={draft.res[p]?.scores} setScore={setScore(p)} scored={useful(part.kind)} which={draft.which} unit={unit} />}
+        {clock.kept?.p === p && <BoxDayClock clock={clock} part={part} lines={lines} res={draft.res[p] || {}} setRes={x => setRes(p, x)} setScore={setScore(p)} scored={useful(part.kind)} which={draft.which} unit={unit} />}
         {lines.map((block, b) => <div key={b}>
           {part.blocks[b].label && <div className="bday-turn">{part.blocks[b].label}</div>}
           {part.blocks[b].notes.map((n, i) => <span key={i} className="bday-sub">{n}</span>)}

@@ -86,11 +86,17 @@ resultado. Todo con reglas y sin conexión.
 - Con «21-15-9» en unas líneas sí y en otras no, `Part.mixed` avisa y no se inventan rondas.
 - `detail.ts` reparte el entreno guardado por partes (historial y "Copiar como texto") y dice qué falta
   antes de guardar. Los guardados antes de la 1.4.7009 no llevan `lines`: se vuelve a leer su texto.
-- **Reloj de los AMRAP** (`clock.ts`, `components/boxday/BoxDayClock.jsx`): preparación, A, descanso, B. Es el modo
-  de intervalos de `circuit.js` con cada bloque como estación. Vive en la nota (`draft.run`), nunca en el
-  historial, y las rondas van directas a `res.scores`. No sale si los bloques duran distinto (`Block.cap`),
-  en EMOM ni en For Time. Los pitidos suenan con la página del box abierta; fuera de ella, solo los avisos
-  del teléfono.
+- **Reloj de la nota** (`clock.ts`, `components/boxday/BoxDayClock.jsx`), sobre `circuit.js`. Vive en la nota
+  (`draft.run`), nunca en el historial, y lo que mide va directo al resultado de la parte (`resultOf`).
+  - AMRAP: preparación, A, descanso, B. Intervalos con una estación por turno, cada una con su duración y su
+    descanso (`clock.caps`, `clock.rests` cuando no son iguales); las rondas, a `res.scores`. «AMRAP 5´», «Rest
+    2´», «AMRAP 8´» sin letras son una sola parte; sin descanso escrito siguen siendo dos.
+  - EMOM: una estación por turno, incluidos los de descanso. Si los bloques no caben justos, dura lo que
+    dice el texto (`clock.turns`). Al pararlo antes, solo cuentan las rondas enteras.
+  - Por tiempo: cuenta hacia arriba. «Terminado» guarda la marca; si llega al límite, pregunta hasta dónde.
+  - No sale en trabajo/descanso (`onoff`), en series sueltas, si hay más o menos duraciones que bloques, ni si
+    el texto da dos duraciones que no cuadran. Los pitidos suenan con la página del box abierta; fuera de
+    ella, solo los avisos del teléfono.
 - "Pegar y leer" (`paste.ts`) usa en Android un complemento propio, `PasteTextPlugin.java`: la vista web
   no deja leer el portapapeles.
 - La nota sin guardar vive solo en el dispositivo (`gym_box_draft`).

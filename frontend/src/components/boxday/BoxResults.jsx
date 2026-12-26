@@ -13,12 +13,12 @@ export const partName = k => ({ warm: t('Warm-up'), strength: t('Strength'), ski
 export function clockText(c, turns = 1) {
   if (!c || c.mode === 'list') return ''
   const cap = c.cap && c.mode !== 'amrap' ? t('cap {0}', fmtClock(c.cap)) : ''
-  const rest = c.rest ? t('{0} rest', fmtClock(c.rest)) : ''
+  const rest = c.rest ? t('{0} rest', (c.rests || [c.rest]).map(fmtClock).join(' / ')) : ''
   const rounds = n => (n > 1 ? tn('{0} round', '{0} rounds', n) : '')
   const say = {
-    amrap: () => [(c.sets * turns > 1 ? c.sets * turns + ' × ' : '') + 'AMRAP' + (c.cap ? ' ' + fmtClock(c.cap) : ''), rest],
+    amrap: () => [c.caps ? 'AMRAP ' + c.caps.map(fmtClock).join(' / ') : (c.sets * turns > 1 ? c.sets * turns + ' × ' : '') + 'AMRAP' + (c.cap ? ' ' + fmtClock(c.cap) : ''), rest],
     fortime: () => [t('For time'), c.ladder ? t('1, then 2-1, up to {0}', c.ladder) : c.scheme ? c.scheme.join('-') : rounds(c.rounds), cap],
-    every: () => [t('Every {0}', fmtClock(c.every)), rounds(c.rounds), cap],
+    every: () => [t('Every {0}', fmtClock(c.every)), c.turns ? fmtClock(c.turns * c.every) : rounds(c.rounds), cap],
     onoff: () => [t('{0} work, {1} rest', fmtClock(c.on), fmtClock(c.off)), rounds(c.rounds), cap],
     sets: () => [tn('{0} set', '{0} sets', c.rounds), rest, cap],
   }[c.mode]

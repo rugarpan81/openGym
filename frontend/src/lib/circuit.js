@@ -278,12 +278,13 @@ export function stepAt(cfg, stations, i) {
   if (cfg.rest > 0) {
     const w = Math.floor(j / 2)
     const m = w % n, r = Math.floor(w / n)
-    if (j % 2 === 0) return { k: 'work', m, r, sec: cfg.work }
+    // `work` and `after` of a station: its own length and rest (lib/boxday/clock.ts).
+    if (j % 2 === 0) return { k: 'work', m, r, sec: stations[m].work ?? cfg.work }
     const next = w + 1
     const round = next % n === 0
-    return { k: 'rest', m: next % n, r: Math.floor(next / n), sec: round && cfg.roundRest > 0 ? cfg.roundRest : cfg.rest, round }
+    return { k: 'rest', m: next % n, r: Math.floor(next / n), sec: stations[m].after ?? (round && cfg.roundRest > 0 ? cfg.roundRest : cfg.rest), round }
   }
-  return { k: 'work', m: j % n, r: Math.floor(j / n), sec: cfg.work }
+  return { k: 'work', m: j % n, r: Math.floor(j / n), sec: stations[j % n].work ?? cfg.work }
 }
 
 /** The next work step after step `i` (what "Up next" shows), or null. */
@@ -689,7 +690,7 @@ export function stationSuggestions(run, entries) {
  * open station: just the cap. null when nothing is fixed. `words` names the steps (i18n lives
  * in the caller): { work(name, step), rest(name, step), end() }.
  */
-export function lockCues(run, words, nameOf, max = 16) {
+export function lockCues(run, words, nameOf, max = 100) {
   if (!run || run.ended || run.paused != null) return null
   const end = stepEndsAt(run)
   if (end == null) return run.capEndsAt ? { at: run.capEndsAt, title: words.end(), cues: [] } : null

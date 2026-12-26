@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The clock of a pasted AMRAP on the page (views/BoxDay.jsx): A, the rest, B, and the rounds in the history.
+// The clock of a pasted part on the page (views/BoxDay.jsx), and what it leaves in the history.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
@@ -18,6 +18,8 @@ const btn = (text, from = document.body) => [...from.querySelectorAll('button')]
 const tap = (text, from) => act(() => { const b = btn(text, from); if (!b) throw new Error('no button ' + text); b.click() })
 /** Seconds since the first work began. */
 const at = sec => act(() => { vi.setSystemTime(T0 + 10_000 + sec * 1000); vi.advanceTimersByTime(250) })
+const word = () => screen().querySelector('.cp-word').textContent
+const board = text => { act(() => root.unmount()); keepDraft({ ...emptyDraft(), text }); mount() }
 const mount = () => act(() => { root = createRoot(el); root.render(<MemoryRouter><BoxDay /></MemoryRouter>) })
 
 beforeEach(() => {
@@ -93,4 +95,69 @@ it('does not start over a workout in progress', () => {
   act(() => useStore.setState({ S: { ...useStore.getState().S, active: { id: 'w', name: 'x', start: T0, d: '2026-12-20', cur: 0, entries: [] } } }))
   tap('Start the clock')
   expect(screen()).toBeNull()
+})
+
+it('an EMOM goes minute by minute and says what is next', () => {
+  board('WOD: EMOM 6\nA) 10 Burpees\nB) 10 Goblet Squat (24/16)\nC) Rest')
+  tap('Start the clock')
+  at(1)
+  expect([word(), screen().textContent.includes('Interval 1 of 6'), btn('+1 round', screen())]).toEqual(['A', true, undefined])
+  expect([...screen().querySelectorAll('.bx-list')].map(x => x.textContent.includes('Burpees'))).toEqual([true, false])
+  at(61)
+  expect(word()).toBe('B')
+  expect(screen().textContent).toContain('Up next · Rest')
+  at(121)
+  expect([word(), screen().querySelectorAll('.bx-list').length, btn('Go now', screen())]).toEqual(['Rest', 1, undefined])
+  at(200)
+  tap('Stop the clock')
+  tap('Done', screen())
+  expect(loadDraft().res[0].rounds).toBe(1)
+  tap('Save workout')
+  expect(useStore.getState().S.workouts.at(-1).entries.map(e => e.sets.length)).toEqual([1, 1])
+})
+
+it('a "for time" counts up, and its time is the result', () => {
+  board('WOD: 3 rounds for time, cap 12´\n10 Burpees\n10 Goblet Squat (24/16)')
+  tap('Start the clock')
+  at(65)
+  expect(screen().querySelector('.cp-time').textContent).toBe('1:05')
+  expect(screen().textContent).toContain('10:55 left on the clock')
+  tap('Finished', screen())
+  expect(loadDraft().res[0]).toMatchObject({ done: true, sec: 65 })
+  // Tapped by mistake: it never stopped.
+  tap('Not finished yet')
+  expect(loadDraft().res[0].done).toBeUndefined()
+  at(100)
+  tap('Finished', screen())
+  tap('Done', screen())
+  tap('Save workout')
+  const w = useStore.getState().S.workouts.at(-1)
+  expect([w.box.parts[0].res, w.entries.map(e => e.sets.length)]).toEqual([{ done: true, sec: 100 }, [3, 3]])
+})
+
+it('a "for time" cut by its cap asks how far it got', () => {
+  board('WOD: 3 rounds for time, cap 12´\n10 Burpees\n10 Goblet Squat (24/16)')
+  tap('Start the clock')
+  at(721)
+  expect(screen().textContent).toContain('How far did you get?')
+  expect(screen().querySelectorAll('.bx-ask')).toHaveLength(2)
+  expect(loadDraft().res[0].done).toBe(false)
+})
+
+it('AMRAPs of different lengths, with a rest between, are one clock and a score each', () => {
+  board('WOD:\nAMRAP 5´\n10 Burpees\nRest 2´\nAMRAP 8´\n10 Goblet Squat (24/16)')
+  tap('Start the clock')
+  at(1)
+  expect([word(), screen().textContent.includes('AMRAP 5:00 / 8:00')]).toEqual(['AMRAP 1', true])
+  tap('+1 round')
+  at(301)
+  expect([word(), screen().textContent.includes('Up next · AMRAP 2 · 8:00')]).toEqual(['Rest', true])
+  at(421)
+  expect([word(), screen().querySelector('.cp-time').textContent]).toEqual(['AMRAP 2', '7:59'])
+  tap('+1 round')
+  at(901)
+  tap('Done', screen())
+  tap('Save workout')
+  const w = useStore.getState().S.workouts.at(-1)
+  expect([w.box.parts[0].res.scores.map(s => s.rounds), w.entries.map(e => e.sets.length)]).toEqual([[1, 1], [1, 1]])
 })

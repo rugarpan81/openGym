@@ -33,9 +33,10 @@
 .bday-text summary::-webkit-details-marker{display:none}
 .bday-text[open] summary .icn{transform:rotate(180deg)}
 .bday-text pre{margin:0;font:inherit;font-size:var(--fs-footnote);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--label-2)}
-/* The clock of an AMRAP (BoxDayClock.jsx). Counting rounds is optional, so its button does not shout. */
+/* The clock of a part (BoxDayClock.jsx). Counting rounds is optional, so its button does not shout. */
 .bday-side{display:contents}
-.bday-clock .bx-list:last-child{margin-bottom:auto}
+.bday-clock .bday-side>:is(.bx-list,.bx-how):last-child{margin-bottom:auto}
+.bday-clock .bx-ctrl button:only-child{grid-column:1/-1}
 .bday-clock .bx-ctrl button{min-height:60px}
 /* On its side the phone is a wall clock: digits as big as they fit, no ring, and only the list scrolls. */
 @media (orientation:landscape){

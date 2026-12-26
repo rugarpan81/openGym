@@ -17,7 +17,7 @@ import './box.css'
 
 const sideOf = s => (s.side ? (s.side === 'L' ? t('Left') : t('Right')) : '')
 /** How the list is to be done: "Repeat until the time is up", "5 rounds of", "21-15-9 of". */
-const howTo = cfg => (cfg.mode === 'amrap' ? t('Repeat until the time is up') : cfg.scheme ? t('{0} reps of', cfg.scheme.join('-')) : cfg.rounds > 1 ? t('{0} rounds of', cfg.rounds) : t('Once through, in this order'))
+export const howTo = cfg => (cfg.mode === 'amrap' ? t('Repeat until the time is up') : cfg.scheme ? t('{0} reps of', cfg.scheme.join('-')) : cfg.rounds > 1 ? t('{0} rounds of', cfg.rounds) : t('Once through, in this order'))
 
 function List({ S, run }) {
   return <section className="bx-list" aria-label={t('The WOD')}>
