@@ -11,7 +11,7 @@ import { todayISO } from '../lib/format.ts'
 
 const started = vi.hoisted(() => [])
 const menus = vi.hoisted(() => [])
-vi.mock('../sheets.jsx', () => ({ startFlow: (ids, opts) => started.push(opts?.lead ? { ids, lead: opts.lead.ex.map(x => x.id) } : ids), menuSheet: m => menus.push(m) }))
+vi.mock('../sheets.jsx', () => ({ startFlow: (ids, opts) => started.push(opts?.lead ? { ids, lead: opts.lead.ex.map(x => x.id) } : ids), menuSheet: m => menus.push(m), starterPlanSheet: () => {} }))
 const logged = vi.hoisted(() => [])
 vi.mock('./ActivitySheet.jsx', () => ({ activitySheet: o => logged.push(['activity', o]) }))
 vi.mock('./RecoverySheet.jsx', () => ({ recoverySheet: o => logged.push(['recovery', o]) }))
@@ -48,14 +48,17 @@ const rowTitles = sel => [...host.querySelectorAll(sel + ' .lrow-t')].map(e => e
 const click = text => act(() => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === text || b.querySelector('.lrow-t')?.textContent === text).click())
 
 describe('the start picker (#930)', () => {
-  it('has today first, then the box, the clocks and freestyle, then every other routine (unscheduled ones too)', () => {
+  it('has today first, then the box, the clocks, freestyle and a new plan, then every other routine (unscheduled ones too)', () => {
     startPickerSheet(); renderTop()
     expect(rowTitles('.start-today')).toEqual(['Push'])
     const all = rowTitles('.menu-list')
-    expect(all).toEqual(['Push', 'My box’s WOD', 'Clocks', 'Freestyle workout (pick as you go)', 'Pull', 'Morning mobility', 'Log an activity', 'Log recovery'])
+    expect(all).toEqual(['Push', 'My box’s WOD', 'Clocks', 'Freestyle workout (pick as you go)', 'Create plan', 'Pull', 'Morning mobility', 'Log an activity', 'Log recovery'])
     click('Morning mobility')
     expect(started).toEqual([['mob']])
     expect(useUI.getState().sheets).toHaveLength(0)
+    startPickerSheet(); renderTop()
+    click('Create plan')
+    expect(menus.at(-1).items.map(i => i.label).slice(0, 2)).toEqual(['Gym', 'WOD'])
   })
   it('logs an activity or recovery for today (#1545), so a rotation reaches them from Home too', () => {
     act(() => useStore.getState().update(s => { s.scheduleMode = 'rotation' }))

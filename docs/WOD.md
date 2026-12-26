@@ -233,9 +233,12 @@ Gym visual y solo pueden ir en una versión **no comercial**, a 180 px y con su 
 
 ## Dónde está cada cosa
 
-- **Inicio**: la sesión de hoy (una vez), «WOD de mi box» y «Relojes», la semana y las tarjetas propias. Sin plan,
-  una sola tarjeta para crearlo.
-- **Empezar**: la sesión de hoy; sin ella, o con pulsación larga, la lista de lo que se puede empezar.
-- **Plan**: «Crear plan» reúne todas las formas de crear uno; el otro botón solo comparte, imprime e importa. Con un
-  ciclo en marcha la semana es suya (`isOurs`) y se cambia desde su página, sin «Usar esta rotación».
+- **Inicio**: la sesión de hoy (una vez), «WOD de mi box», «Relojes» y «Crear plan»; debajo, la semana del calendario
+  y las tarjetas propias. Con un ciclo en marcha sus sesiones se ven en la página del ciclo y aquí queda el último entreno.
+- **Empezar** (está en todas las pantallas): abre la sesión de hoy, con «Elegir otro entrenamiento» al final si es del
+  ciclo; sin sesión, o con pulsación larga, la lista completa: hoy, box, relojes, libre, crear plan, las demás rutinas,
+  actividad y recuperación.
+- **Crear plan** (`components/CreatePlan.jsx`): una sola lista, la misma en Inicio, Empezar y Plan. Lo nuevo se añade ahí.
+- **Plan**: el otro botón solo comparte, imprime e importa. Con un ciclo en marcha la semana es suya (`isOurs`) y se
+  cambia desde su página, sin «Usar esta rotación».
 - **Progreso → Más**: «WOD: mi evolución», si se ha usado la parte WOD. **Ajustes**: «Mi perfil WOD» junto a Equipo.

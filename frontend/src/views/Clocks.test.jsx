@@ -71,6 +71,10 @@ it('Home says the cycle’s session of today once', () => {
   withCycle(); mount(Home)
   expect(document.querySelectorAll('[data-wod-card] .btn')).toHaveLength(1)
   expect(document.querySelector('[data-tour="today"]')).toBeNull()
+  // its week is on the cycle's page: here, the calendar's
+  expect(document.querySelectorAll('.week .wday')).toHaveLength(7)
+  expect(btn('Choose a different workout')).toBeTruthy()
+  expect(document.querySelector('[data-box-link]').textContent).toContain('Create plan')
 })
 it('Plan never offers to take the week from the cycle', () => {
   withCycle(); mount(Plan)

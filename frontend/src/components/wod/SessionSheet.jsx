@@ -16,6 +16,7 @@ import { realDose, fixOf, wodToday } from '../../lib/wod/routine.ts'
 import { moveName, liftName, anyName, drillName, typeName, wodTitle, sessionTitle, doseText, skillName, kitName } from '../../lib/wod/names.ts'
 import { fmtClock } from '../../lib/circuit-copy.js'
 import { kitTodaySheet, kitLabel } from './KitEditor.jsx'
+import { startPickerSheet } from '../StartSheets.jsx'
 import { FeelPicker } from './Feel.jsx'
 import { ExName, paceText, termsOf, wodHelpSheet } from './Help.jsx'
 import './wod.css'
@@ -154,6 +155,7 @@ function SessionSheet({ i: first, close, open }) {
         <Button variant="tinted" icon="skipForward" onClick={skip}>{t('Leave out')}</Button>
       </div>
       {session.kit && <Button variant="ghost" className="dim" onClick={() => update(s => { setTodayKit(s, first, null) })}>{t('Back to the planned session')}</Button>}
+      {!S.active && <Button variant="ghost" className="dim" icon="swap" onClick={() => { close(); startPickerSheet() }}>{t('Choose a different workout')}</Button>}
     </div> : <div className="wod-acts">{state.st === 'done' && state.wid != null && <FeelPicker wid={state.wid} />}<p className="small muted" style={{ textAlign: 'center' }}>{state.st === 'done' ? t('Done. Nice work.') : t('Left out.')}</p></div>}
   </>
 }

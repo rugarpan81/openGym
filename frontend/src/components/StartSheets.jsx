@@ -18,6 +18,7 @@ import { closeThenNav, navToWorkout } from '../lib/nav.js'
 import { Button, Row } from './ui.jsx'
 import MiniBodyMap from './MiniBodyMap.jsx'
 import { Thumb } from './Media.jsx'
+import { createPlanSheet } from './CreatePlan.jsx'
 import { activitySheet } from './ActivitySheet.jsx'
 import { recoverySheet } from './RecoverySheet.jsx'
 import { slotOfRoutine, wodOf, resumeCycle } from '../lib/wod/cycle.ts'
@@ -66,7 +67,7 @@ function askLeftovers(left, ids) {
 // Which workout to start, straight from the Start button (a long press, or every tap with
 // Settings → Workout → Start button → "Lets you pick"), and from Home's "Choose a different
 // workout": today's plan on top, every other routine below it (scheduled on another day or on
-// none). Between them, the box's WOD, the clocks and a freestyle session. One tap starts it, or opens its preview. Under it, a run
+// none). Between them, the box's WOD, the clocks, a freestyle session and a new plan. One tap starts it, or opens its preview. Under it, a run
 // or a sauna for today (#1545): the day sheet's two rows, here too because a rotation shows no
 // week strip on Home to open that sheet from.
 function StartPicker({ close }) {
@@ -104,6 +105,7 @@ function StartPicker({ close }) {
       <Row icon="clipboard" title={t('My box’s WOD')} accessory="chevron" onClick={() => closeThenNav(close, '/plan/box')} />
       <Row icon="stopwatch" title={t('Clocks')} accessory="chevron" onClick={() => closeThenNav(close, '/clocks')} />
       <Row icon="shuffle" title={t('Freestyle workout (pick as you go)')} accessory="chevron" onClick={() => { close(); startFlow([]) }} />
+      <Row icon="calendar" title={t('Create plan')} subtitle={t('Gym, WOD, your own or a programme.')} accessory="chevron" onClick={() => { close(); createPlanSheet() }} />
     </div>
     {others.length > 0 && <>
       <h4 className="sec">{sessions.length ? t('Other routines') : t('Your routines')}</h4>

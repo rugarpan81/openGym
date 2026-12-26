@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { DAYN, DAYS, weekOrder, weekStartOf, uid, exCount, routineCount, todayISO, fmtDate } from '../lib/format.ts'
+import { DAYN, DAYS, weekOrder, weekStartOf, exCount, routineCount, todayISO, fmtDate } from '../lib/format.ts'
 import { t } from '../lib/i18n.js'
 import { nameIn, said } from '../lib/a11y-name.js'
 import {
@@ -19,7 +19,7 @@ import MiniBodyMap from '../components/MiniBodyMap.jsx'
 import { workoutControls } from '../lib/workout-controls.js'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { useListReorder, moved } from '../lib/use-list-reorder.js'
-import { glyphOf, DEFAULT_GLYPH } from '../lib/glyphs.js'
+import { glyphOf } from '../lib/glyphs.js'
 import { DEMO } from '../lib/demo.js'
 import { MOBILE } from '../lib/mobile.js'
 import { coachAvailable } from '../lib/coach.js'
@@ -33,6 +33,7 @@ import {
   chooseRotation, chooseFixedWeek, sequenceOf, isSimpleSequence, segmentAt, REST,
 } from '../lib/rotation.js'
 import { isOn } from '../lib/modules.js'
+import { createPlanSheet, newRoutine } from '../components/CreatePlan.jsx'
 import { isOurs, wodOf } from '../lib/wod/cycle.ts'
 import { goalName } from '../lib/wod/names.ts'
 import { groupRoutines, folderOpen, setFolderOpen } from '../lib/routine-folders.js'
@@ -178,18 +179,6 @@ export default function Plan() {
       ],
     })
   }
-  // Every way to a plan, in one place: behind the share icon nobody found them.
-  const openCreate = () => menuSheet({
-    title: t('How do you want to train?'),
-    items: [
-      { icon: 'dumbbell', label: t('Gym'), sub: t('8 weeks from a few questions: goal, days, time and what you have.'), onClick: () => nav('/plan/gym/new') },
-      { icon: 'kettlebell', label: t('WOD'), sub: t('4 to 12 weeks written for your kit, your level and your time.'), onClick: () => nav(S.wod?.cycle ? '/plan/wod' : '/plan/wod/new') },
-      { icon: 'pencil', label: t('My own plan'), sub: t('Starts an empty routine: you pick the exercises.'), onClick: () => newRoutine(update, nav) },
-      { icon: 'clipboard', label: t('Load starter plan'), onClick: starterPlanSheet },
-      { icon: 'calendar', label: t('Programmes'), sub: t('Your routines as a block of weeks, with starter programmes to try.'), onClick: () => nav('/plan/programmes') },
-      routineSources(S.workouts, 1).length > 0 && { icon: 'history', label: t('Routine from a past workout'), onClick: () => routineFromWorkoutSheet(id => nav('/plan/r/' + id)) },
-    ],
-  })
   const pickFile = ev => { const f = ev.target.files[0]; ev.target.value = ''; importPlanFile(f) }
 
   const mode = scheduleModeOf(S)
@@ -204,7 +193,7 @@ export default function Plan() {
       <div><h1>{t('Plan')}</h1><div className="sub">{mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</div></div>
       <div className="hdr-actions" style={showCoach ? { flex: '0 1 auto', flexWrap: 'wrap' } : undefined}>
         {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
-        <Button size="sm" variant="tinted" icon="plus" onClick={openCreate}>{t('Create plan')}</Button>
+        <Button size="sm" variant="tinted" icon="plus" onClick={createPlanSheet}>{t('Create plan')}</Button>
         <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
       </div>
     </div>
@@ -224,14 +213,6 @@ export default function Plan() {
 }
 
 /* ================================ Schedule ================================ */
-
-// An empty routine, opened in its editor. From the Routines tab's header, and from the Schedule's
-// empty state: "Build my own plan" on Home lands there, and it said "Make one" without a way to.
-function newRoutine(update, nav) {
-  const r = { id: uid(), name: t('New routine'), emoji: DEFAULT_GLYPH, ex: [] }
-  update(s => { s.routines.push(r) })
-  nav('/plan/r/' + r.id)
-}
 
 function Schedule({ S, update, nav, mode }) {
   const [editLoop, setEditLoop] = useState(false)
@@ -360,7 +341,7 @@ function Schedule({ S, update, nav, mode }) {
 
     {!S.routines.length && <EmptyState className="plan-empty" icon="clipboard" title={t('No routines yet.')} text={t('Make one, or grab the starter plan to get going.')}>
       <Button variant="tinted" icon="clipboard" onClick={starterPlanSheet}>{t('Load starter plan')}</Button>
-      <Button variant="plain" icon="plus" onClick={() => newRoutine(update, nav)}>{t('New routine')}</Button>
+      <Button variant="plain" icon="plus" onClick={() => newRoutine(nav)}>{t('New routine')}</Button>
       {/* Workouts but no routines, an imported history mostly (#1010): start from those. */}
       {routineSources(S.workouts, 1).length > 0 && <Button variant="plain" icon="history" onClick={() => routineFromWorkoutSheet(id => nav('/plan/r/' + id))}>{t('From a past workout')}</Button>}
     </EmptyState>}
@@ -507,7 +488,7 @@ function Routines({ S, update, nav }) {
   // array (the Start screen, the day sheets, the routine pickers), so moving a routine here moves
   // it everywhere (#142). A hold moves one, in Edit too (EditRoutines, HeldRoutines).
 
-  const addRoutine = () => newRoutine(update, nav)
+  const addRoutine = () => newRoutine(nav)
   // The same delete as RoutineEdit's "Delete routine" button (lib/routines.js), with an Undo in
   // place of its confirm (v1.3.11): the swipe and the edit-mode minus both land here.
   const remove = r => deleteRoutineWithUndo(r.id)

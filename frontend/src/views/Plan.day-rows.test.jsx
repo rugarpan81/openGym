@@ -8,6 +8,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Plan from './Plan.jsx'
+import { setNav } from '../lib/nav.js'
 import { dayAssignSheet, menuSheet } from '../sheets.jsx'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -88,6 +89,7 @@ describe('Plan — the weekday rows', () => {
 
 describe('Plan — Create plan', () => {
   const create = () => {
+    setNav(mocks.nav)
     mount()
     act(() => [...host.querySelectorAll('.hdr button')].find(b => b.textContent === 'Create plan').click())
     return menuSheet.mock.calls.at(-1)[0].items
@@ -97,18 +99,18 @@ describe('Plan — Create plan', () => {
     const items = create()
     expect(items.filter(Boolean).map(i => i.label)).toEqual(['Gym', 'WOD', 'My own plan', 'Load starter plan', 'Programmes'])
     items[0].onClick()
-    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/gym/new')
+    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/gym/new', expect.anything())
     items[1].onClick()
-    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/wod/new')
+    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/wod/new', expect.anything())
     items[2].onClick()
     expect(mocks.S.routines).toHaveLength(3)
-    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/r/' + mocks.S.routines[2].id)
+    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/r/' + mocks.S.routines[2].id, expect.anything())
   })
 
   it('opens the running cycle rather than a second one', () => {
     mocks.S.wod = { cycle: { id: 'c' } }
     create()[1].onClick()
-    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/wod')
+    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/wod', expect.anything())
   })
 })
 

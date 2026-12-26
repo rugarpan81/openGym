@@ -9,7 +9,7 @@ import { StreakFlame, StreakMeta, StreakParty } from '../components/Streak.jsx'
 import { StreakRuleWelcome } from '../components/StreakRule.jsx'
 import { fmtNum, fmtDate, todayISO, isoOf, weekStartOf, weekDayOffset, DAYS, DAYN } from '../lib/format.ts'
 import { t, tn, dateLocale } from '../lib/i18n.js'
-import { bwSheet, goalSheet, dayOverrideSheet, calendarSheet, starterPlanSheet, bwDeltaColor, weighInsSheet, workoutDetailSheet } from '../sheets.jsx'
+import { bwSheet, goalSheet, dayOverrideSheet, calendarSheet, bwDeltaColor, weighInsSheet, workoutDetailSheet, WorkoutRow } from '../sheets.jsx'
 import { startOrPreview, startPickerSheet } from '../components/StartSheets.jsx'
 import { daySessionsStatus } from '../lib/day-sessions.js'
 import { deriveSessionName } from '../lib/session-merge.js'
@@ -24,7 +24,8 @@ import { WeeklySetsHomeLine } from '../components/WeeklySets.jsx'
 import { RecapHomeCard } from '../components/Recap.jsx'
 import { scheduleModeOf } from '../lib/rotation.js'
 import { useConnectionTrouble } from '../components/SyncBanner.jsx'
-import { Button } from '../components/ui.jsx'
+import { Button, Row } from '../components/ui.jsx'
+import { planWays } from '../components/CreatePlan.jsx'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { glyphOf } from '../lib/glyphs.js'
 import { dayNoteOf } from '../lib/day-notes.js'
@@ -35,7 +36,7 @@ import WeightRate from '../components/WeightRate.jsx'
 import WodCard from '../components/wod/WodCard.jsx'
 import BoxLink from '../components/boxday/BoxLink.jsx'
 import GymCard from '../components/gym/GymCard.jsx'
-import { openSlots, slotOfRoutine, wodOf } from '../lib/wod/cycle.ts'
+import { isOurs, openSlots, slotOfRoutine, wodOf } from '../lib/wod/cycle.ts'
 import { programmeChip } from '../lib/programmes.js'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import { WrappedHomeCard } from '../components/WrappedEntry.jsx'
@@ -164,6 +165,9 @@ export default function Home() {
 
   // The cycle's card starts its next session: the row under the week would say it a second time.
   const cycle = wodOf(S).cycle
+  // The sessions of its week are on the cycle's own page: this card shows the calendar week instead.
+  const ours = !!cycle && isOurs(S, cycle)
+  const lastDone = S.workouts.at(-1)
   const slot = !S.active && !doneToday && todayRoutines.length === 1 ? slotOfRoutine(S, routine.id) : null
   const inCard = !!slot && !cycle.paused && slot.s === openSlots(cycle)[0]
 
@@ -179,14 +183,11 @@ export default function Home() {
     {!S.routines.length && !S.active && (
       <div className="card">
         <CardHead icon="calendar" title={t('How do you want to train?')} sub={t('You can change it whenever you like.')} />
-        <Button variant="primary" icon="kettlebell" onClick={() => nav('/plan/wod/new')}>{t('Make my cycle')}</Button>
-        <div style={{ height: 8 }} /><Button icon="dumbbell" onClick={() => nav('/plan/gym/new')}>{t('Make my gym plan')}</Button>
-        <div style={{ height: 8 }} /><Button icon="clipboard" onClick={starterPlanSheet}>{t('Load starter plan')}</Button>
-        <div style={{ height: 8 }} /><Button onClick={() => nav('/plan')}>{t('Build my own plan')}</Button>
+        <div className="list menu-list">{planWays(S).map(w => <Row key={w.icon} icon={w.icon} title={w.label} subtitle={w.sub} accessory="chevron" onClick={w.onClick} />)}</div>
       </div>
     )}
     {/* Right under what starts today: the cycle's card, or the week's when there is no cycle. */}
-    {(cycle || !S.routines.length) && <BoxLink />}
+    {(cycle || !S.routines.length) && <BoxLink plans={S.routines.length > 0} />}
 
     <div className="card">
       {/* A running programme (lib/programmes.js) wrote this week's plan: where it stands, one tap from its screen. */}
@@ -194,7 +195,7 @@ export default function Home() {
       {/* A coach week runs by order, not by weekday, so its progress row stands in for the
           seven dots (components/QueueRow.jsx). The today row below stays as it is: the queue's
           next session reaches it through effectiveRoutineIds like any planned routine. */}
-      {rotating ? (queue ? <QueueRow S={S} today={todayISO()} onStart={onQueueStart} managed={managedQueue} /> : <div className="empty">
+      {rotating && !ours ? (queue ? <QueueRow S={S} today={todayISO()} onStart={onQueueStart} managed={managedQueue} /> : <div className="empty">
         {t('No rotation yet. Add routines to it in Plan.')}
         <div style={{ marginTop: 10 }}><Button size="sm" variant="tinted" onClick={() => nav('/plan')}>{t('Set up in Plan')}</Button></div>
       </div>) : <>
@@ -206,7 +207,7 @@ export default function Home() {
         <div className="week">{strip}</div>
       </>}
       {/* The week's plan as a countdown (#753, lib/week-left.js): "2 of 4 left this week". */}
-      {left && <div className={'small dim wkleft' + (left.left > 0 ? '' : ' done')}>
+      {left && !ours && <div className={'small dim wkleft' + (left.left > 0 ? '' : ' done')}>
         {left.left > 0 ? tn('{0} of {1} left this week', '{0} of {1} left this week', left.left, left.of) : t('All done this week. Nice.')}
       </div>}
       {/* Once today's session is logged the row stops asking for it. The week strip already
@@ -214,7 +215,10 @@ export default function Home() {
           routine name behind a green Start tag and read as still outstanding (issue #4).
           An in-progress session still wins — that one is happening right now. Tapping a done
           row opens that workout, with Start another session there for a second one. */}
-      {inCard ? null : splitDay ? apartSessions.map((x, i) => {
+      {inCard ? lastDone && <>
+        <div className="small muted" style={{ marginTop: 12 }}>{t('Last workout')}</div>
+        <WorkoutRow w={lastDone} onClick={() => workoutDetailSheet(lastDone)} />
+      </> : splitDay ? apartSessions.map((x, i) => {
         const name = deriveSessionName(x.routines.map(r => r.name))
         return <div key={x.ids.join('+')} className="today-row today-split" data-tour={i ? undefined : 'today'} {...tappable(() => startOrPreview(x.ids))}>
           <div className="row" style={{ gap: 9, minWidth: 0 }}>
@@ -275,13 +279,13 @@ export default function Home() {
         </Button>
         {/* Rotation mode has no week strip, and the today row starts what is planned, so a day
             changed for today had no way back to its day sheet (#1974). This is that way. */}
-        {rotating && todayOvr && <Button size="sm" variant="ghost" className="dim" icon="calendar" onClick={() => dayOverrideSheet(todayISO())}>
+        {rotating && !ours && todayOvr && <Button size="sm" variant="ghost" className="dim" icon="calendar" onClick={() => dayOverrideSheet(todayISO())}>
           {t('Change today’s plan')}
         </Button>}
       </div>}
       <SeasonDeco spot="home-hero" />
     </div>
-    {!cycle && S.routines.length > 0 && <BoxLink />}
+    {!cycle && S.routines.length > 0 && <BoxLink plans />}
 
     {/* Christmas (lib/seasonal.js): the advent calendar's card, 1 to 24 December, from the theme's chunk. */}
     <SeasonDeco spot="home-advent" />
