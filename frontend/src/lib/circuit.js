@@ -690,7 +690,7 @@ export function stationSuggestions(run, entries) {
  * open station: just the cap. null when nothing is fixed. `words` names the steps (i18n lives
  * in the caller): { work(name, step), rest(name, step), end() }.
  */
-export function lockCues(run, words, nameOf, max = 100) {
+export function lockCues(run, words, nameOf, max = 200) {
   if (!run || run.ended || run.paused != null) return null
   const end = stepEndsAt(run)
   if (end == null) return run.capEndsAt ? { at: run.capEndsAt, title: words.end(), cues: [] } : null

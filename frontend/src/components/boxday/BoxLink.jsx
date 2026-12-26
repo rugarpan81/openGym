@@ -1,14 +1,18 @@
-// The way in from Home: one row, which says so when there is a session noted and not saved yet.
+// The two fixed ways in from Home: the box's session and the clocks. Each row says so when there is
+// something noted, or a clock on.
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { t } from '../../lib/i18n.js'
 import { loadDraft } from '../../lib/boxday/save.ts'
+import { loadClocks } from '../../lib/clocks.ts'
 import { Row } from '../ui.jsx'
 
 export default function BoxLink() {
   const nav = useNavigate()
   const [waiting] = useState(() => !!loadDraft())
+  const [on] = useState(() => !!loadClocks().run)
   return <div className="sect-b" style={{ marginBottom: 12 }} data-box-link>
     <Row icon="clipboard" title={t('My box’s WOD')} subtitle={waiting ? t('Noted. Add how it went when you finish.') : t('Paste it and note how it went.')} accessory="chevron" onClick={() => nav('/plan/box')} />
+    <Row icon="stopwatch" title={t('Clocks')} subtitle={on ? t('There is one on. Tap to go back to it.') : t('AMRAP, EMOM, for time, Tabata and more.')} accessory="chevron" onClick={() => nav('/clocks')} />
   </div>
 }

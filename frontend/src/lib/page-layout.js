@@ -64,6 +64,7 @@ export const groupOf = (c, S) => (typeof c?.group === 'function' ? c.group(S) : 
 export const STATS_LINKS = [
   { id: 'measurements', label: 'Body measurements', needs: 'body' },
   { id: 'photos', label: 'Progress photos', needs: 'body' },
+  { id: 'wod', label: 'WOD: my progress' },
   { id: 'balance', label: 'Structural balance' },
   { id: 'journal', label: 'Journal' },
   { id: 'tools', label: 'Tools' },

@@ -21,6 +21,7 @@ import { heightText, isLoaded, missingIn } from '../lib/boxday/detail.ts'
 import { clockText, doseText, partName } from '../components/boxday/BoxResults.jsx'
 import BoxDayClock, { useBoxRun } from '../components/boxday/BoxDayClock.jsx'
 import { clockFits } from '../lib/boxday/clock.ts'
+import { dropClock } from '../lib/clocks.ts'
 import '../components/wod/wod.css'
 import '../components/boxday/boxday.css'
 
@@ -132,7 +133,7 @@ export default function BoxDay() {
   const put = p => setDraft(d => ({ ...d, ...p }))
   const setRes = (p, x) => setDraft(d => ({ ...d, res: { ...d.res, [p]: { ...d.res[p], ...x } } }))
   const setScore = p => (i, x) => setDraft(d => { const old = d.res[p]?.scores || []; return { ...d, res: { ...d.res, [p]: { ...d.res[p], scores: Array.from({ length: Math.max(i + 1, old.length) }, (_, k) => (k === i ? { ...old[k], ...x } : old[k] || {})) } } } })
-  const startClock = p => { if (useStore.getState().S.active) toast(t('Finish the current workout first.')); else clock.start(p, day.parts[p]) }
+  const startClock = p => { if (useStore.getState().S.active) toast(t('Finish the current workout first.')); else { dropClock(); clock.start(p, day.parts[p]) } }
   const editor = key => Object.assign(x => setDraft(d => ({ ...d, edits: { ...d.edits, [key]: { ...d.edits[key], ...x } } })), { of: k => draft.edits[k] || {} })
   // "60/40", "700/600 m": one of the pairs of today, to ask which side is theirs.
   const two = day.parts.flatMap(p => p.blocks.flatMap(b => b.moves.flatMap(m => m.opts.flatMap(o => [o.w, o.h, o.n])))).find(x => x && x[0] !== x[1])

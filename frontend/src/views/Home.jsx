@@ -35,6 +35,7 @@ import WeightRate from '../components/WeightRate.jsx'
 import WodCard from '../components/wod/WodCard.jsx'
 import BoxLink from '../components/boxday/BoxLink.jsx'
 import GymCard from '../components/gym/GymCard.jsx'
+import { openSlots, slotOfRoutine, wodOf } from '../lib/wod/cycle.ts'
 import { programmeChip } from '../lib/programmes.js'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import { WrappedHomeCard } from '../components/WrappedEntry.jsx'
@@ -161,6 +162,11 @@ export default function Home() {
   const doneRows = !S.active && !splitDay && doneToday && loggedToday.length > 1
     ? [...loggedToday].sort((a, b) => (a.start || 0) - (b.start || 0)) : null
 
+  // The cycle's card starts its next session: the row under the week would say it a second time.
+  const cycle = wodOf(S).cycle
+  const slot = !S.active && !doneToday && todayRoutines.length === 1 ? slotOfRoutine(S, routine.id) : null
+  const inCard = !!slot && !cycle.paused && slot.s === openSlots(cycle)[0]
+
   return <div className="narrow">
     <div className="hdr">
       <SeasonDeco spot="header-bats" />
@@ -169,8 +175,18 @@ export default function Home() {
     </div>
     <TrainerNotice />
     <WodCard />
-    <BoxLink />
     <GymCard />
+    {!S.routines.length && !S.active && (
+      <div className="card">
+        <CardHead icon="calendar" title={t('How do you want to train?')} sub={t('You can change it whenever you like.')} />
+        <Button variant="primary" icon="kettlebell" onClick={() => nav('/plan/wod/new')}>{t('Make my cycle')}</Button>
+        <div style={{ height: 8 }} /><Button icon="dumbbell" onClick={() => nav('/plan/gym/new')}>{t('Make my gym plan')}</Button>
+        <div style={{ height: 8 }} /><Button icon="clipboard" onClick={starterPlanSheet}>{t('Load starter plan')}</Button>
+        <div style={{ height: 8 }} /><Button onClick={() => nav('/plan')}>{t('Build my own plan')}</Button>
+      </div>
+    )}
+    {/* Right under what starts today: the cycle's card, or the week's when there is no cycle. */}
+    {(cycle || !S.routines.length) && <BoxLink />}
 
     <div className="card">
       {/* A running programme (lib/programmes.js) wrote this week's plan: where it stands, one tap from its screen. */}
@@ -198,7 +214,7 @@ export default function Home() {
           routine name behind a green Start tag and read as still outstanding (issue #4).
           An in-progress session still wins — that one is happening right now. Tapping a done
           row opens that workout, with Start another session there for a second one. */}
-      {splitDay ? apartSessions.map((x, i) => {
+      {inCard ? null : splitDay ? apartSessions.map((x, i) => {
         const name = deriveSessionName(x.routines.map(r => r.name))
         return <div key={x.ids.join('+')} className="today-row today-split" data-tour={i ? undefined : 'today'} {...tappable(() => startOrPreview(x.ids))}>
           <div className="row" style={{ gap: 9, minWidth: 0 }}>
@@ -265,21 +281,13 @@ export default function Home() {
       </div>}
       <SeasonDeco spot="home-hero" />
     </div>
+    {!cycle && S.routines.length > 0 && <BoxLink />}
 
     {/* Christmas (lib/seasonal.js): the advent calendar's card, 1 to 24 December, from the theme's chunk. */}
     <SeasonDeco spot="home-advent" />
 
     {/* December and January: the year in openGym is ready (lib/wrapped.js homeCardYear). */}
     {on('motivation') && <WrappedHomeCard S={S} />}
-
-    {!S.routines.length && !S.active && (
-      <div className="card">
-        <CardHead icon="calendar" title={t('Welcome!')} sub={t('Set up your weekly routine to get going, or grab a ready-made starter plan.')} />
-        <Button variant="primary" icon="dumbbell" onClick={() => nav('/plan/gym/new')}>{t('Make my gym plan')}</Button>
-        <div style={{ height: 8 }} /><Button icon="clipboard" onClick={starterPlanSheet}>{t('Load starter plan')}</Button>
-        <div style={{ height: 8 }} /><Button onClick={() => nav('/plan')}>{t('Build my own plan')}</Button>
-      </div>
-    )}
 
     {/* A new profile picks how forgiving its streak is, once, right under the plan it starts with
         (components/StreakRule.jsx). */}

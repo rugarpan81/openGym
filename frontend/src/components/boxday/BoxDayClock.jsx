@@ -1,5 +1,5 @@
-// The clock of a pasted part, the whole screen (lib/boxday/clock.ts decides the times). An AMRAP or an
-// EMOM shows a block at a time with its own list and what comes next; a "for time", all of it and the
+// The clock of a pasted part, the whole screen (lib/boxday/clock.ts decides the times). An AMRAP, an
+// EMOM or work and rest show a block at a time with its own list and what comes next; a "for time", all of it and the
 // time going up. What it notes is the part's result, the same the page asks for: nothing is written twice.
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -28,7 +28,7 @@ import './boxday.css'
 
 // With no letter it is told by its place: a station each in an AMRAP, a round each in an EMOM.
 const nameAt = (label, s) => label || t('Round {0}', s.r + s.m + 1)
-const words = { work: (nm, s) => (nm === REST_TURN ? t('Rest') : t('Go! {0}', nameAt(nm, s))), rest: (nm, s) => t('Rest. {0} is next', nameAt(nm, s)), end: () => t('Time!') }
+const words = { work: (nm, s) => (nm === REST_TURN ? t('Rest') : t('Go! {0}', nameAt(nm, s))), rest: (nm, s) => (nm === REST_TURN ? t('Rest') : t('Rest. {0} is next', nameAt(nm, s))), end: () => t('Time!') }
 const same = id => id
 
 // With no time that runs out there is nothing for a sleeping phone to ring.
@@ -86,8 +86,9 @@ const Score = ({ name, score, set, whole = t('Full rounds') }) => <>
   <div className="bx-ask"><span>{t('Reps of the next round')}<small>{t('If you left it halfway')}</small></span><Stepper value={score?.extra ?? 0} min={0} max={999} decimal={false} ariaLabel={t('Reps of the next round')} onChange={extra => set({ extra })} /></div>
 </>
 
-/** `lines`: linesOf the part. `res`: its result. `scored`: false in a warm-up. `setScore(turn, {rounds, extra})`. */
-export default function BoxDayClock({ clock, part, lines, res, setRes, setScore, scored, which, unit }) {
+/** `plain`: a clock on its own (views/Clocks.jsx), with no list and nothing to ask; `name`, what it is called.
+ *  `lines`: linesOf the part. `res`: its result. `scored`: false in a warm-up. `setScore(turn, {rounds, extra})`. */
+export default function BoxDayClock({ clock, part, lines, res, setRes, setScore, scored, which, unit, plain, name = '' }) {
   const { open, running, setOpen, kept: { run } } = clock
   const now = useNow(open && running)
   const box = useRef(null)
@@ -104,7 +105,7 @@ export default function BoxDayClock({ clock, part, lines, res, setRes, setScore,
   // Each part starts at its top: scrolled down in A, the rest used to begin out of sight.
   useEffect(() => { if (box.current) box.current.scrollTop = 0 }, [run.i, run.ended])
   if (!open) return null
-  const c = part.clock, emom = c.mode === 'every', timed = c.mode === 'fortime'
+  const c = part.clock, onoff = c.mode === 'onoff', emom = c.mode === 'every' || onoff, timed = c.mode === 'fortime'
   const scores = res.scores || []
   const n = part.blocks.length
   const block = i => lines[i % n] || []
@@ -112,7 +113,8 @@ export default function BoxDayClock({ clock, part, lines, res, setRes, setScore,
   const title = i => [part.blocks[i % n].label, part.clock.sets > 1 ? t('Round {0}', Math.floor(i / n) + 1) : ''].filter(Boolean).join(' · ')
   // A block with a "max" is scored by those reps, asked on its line of the page.
   const asks = i => scored && !hasMax(block(i))
-  const score = i => <Score key={i} name={many ? title(i) : timed ? t('How far did you get?') : t('How many did you do?')} whole={c.ladder ? t('Last whole day') : undefined} score={scores[i]} set={x => setScore(i, x)} />
+  const told = i => scores[i]?.rounds > 0 && <p key={i} className="bx-how">{[many ? title(i) : '', tn('{0} round', '{0} rounds', scores[i].rounds)].filter(Boolean).join(' · ')}</p>
+  const score = i => plain ? told(i) : <Score key={i} name={many ? title(i) : timed ? t('How far did you get?') : t('How many did you do?')} whole={c.ladder ? t('Last whole day') : undefined} score={scores[i]} set={x => setScore(i, x)} />
   const step = runStep(run)
   let body
   if (run.ended === 'done' && timed) body = <div className="cp-body cp-ask">
@@ -136,17 +138,18 @@ export default function BoxDayClock({ clock, part, lines, res, setRes, setScore,
     const i = emom ? here.b : turnAt(part, run)
     const show = !rest ? i : emom ? next && run.stations[next.m].b : i + 1
     const laps = scores[i]?.rounds || 0
+    const at = onoff ? step.m + (step.k === 'rest' ? 0 : 1) : run.i, of = onoff ? run.stations.length : run.cfg.count
     const counts = !emom && !timed && asks(i)
-    const word = rest ? t('Rest') : prep ? t('Get ready') : timed ? t('For time') : emom ? part.blocks[i].label || 'EMOM' : title(i) || 'AMRAP'
+    const word = rest ? t('Rest') : prep ? t('Get ready') : timed ? t('For time') : emom ? part.blocks[i].label || (onoff ? t('Work') : 'EMOM') : title(i) || name || 'AMRAP'
     const up = timed && work, ends = hasEnd(run)
     const total = up ? run.cfg.cap : step.sec
     const how = c.ladder ? t('1, then 2-1, up to {0}', c.ladder) : howTo({ mode: 'fortime', scheme: c.scheme, rounds: c.rounds })
     const upNext = b => [t('Up next'), emom ? part.blocks[b].label : title(b), c.caps && fmtClock(c.caps[b])].filter(Boolean).join(' · ')
-    const list = (b, head, key) => <List key={key} lines={block(b)} which={which} unit={unit} title={head} />
-    body = <div className={'cp-body cp-run bx bday-clock is-' + (rest ? 'rest' : step.k)}>
+    const list = (b, head, key) => !plain && <List key={key} lines={block(b)} which={which} unit={unit} title={head} />
+    body = <div className={'cp-body cp-run bx bday-clock is-' + (rest ? 'rest' : step.k) + (plain && !counts ? ' is-wide' : '')}>
       <div className="cp-top">
         <button type="button" className="iconbtn" aria-label={t('Close')} onClick={() => setOpen(false)}><Icon name="chevronDown" /></button>
-        <span className="cp-top-t">{clockText(part.clock, n)}</span>
+        <span className="cp-top-t">{name || clockText(part.clock, n)}</span>
         <VoiceToggle />
       </div>
       <div className="cp-clock" role="timer" aria-live="off">
@@ -155,10 +158,10 @@ export default function BoxDayClock({ clock, part, lines, res, setRes, setScore,
           <span className="cp-word">{paused ? t('Paused') : word}</span>
           <span className="cp-time cp-num">{fmtClock(up ? elapsedOf(run, now) : leftOf(run, now))}</span>
           {up && ends && <span className="cp-cap">{t('{0} left on the clock', fmtClock(leftOf(run, now)))}</span>}
-          {emom && !prep && <span className="cp-cap">{t('Interval {0} of {1}', run.i, run.cfg.count)}</span>}
+          {emom && !prep && <span className="cp-cap">{t('Interval {0} of {1}', at, of)}</span>}
         </div>
       </div>
-      <span className="vh" aria-live="polite">{emom && work ? t('Interval {0} of {1}', run.i, run.cfg.count) : word}</span>
+      <span className="vh" aria-live="polite">{emom && work ? t('Interval {0} of {1}', at, of) : word}</span>
       <div className="bday-side" key={run.i}>
         {rest && counts && score(i)}
         {timed ? part.blocks.map((x, b) => list(b, [x.label, ...x.notes, b ? '' : how].filter(Boolean).join(' · '), b))

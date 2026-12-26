@@ -1,5 +1,5 @@
 // The cycle on Home: where it stands, today's session, and the two moments that need a word (a
-// week finished early, a cycle finished). Without a cycle, one line that offers to make one.
+// week finished early, a cycle finished). Without a cycle it is made from Plan, or from Home's first card.
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../../store/useStore.js'
 import { t, tn } from '../../lib/i18n.js'
@@ -14,7 +14,6 @@ import { wodSessionSheet } from './SessionSheet.jsx'
 import { WodAsks } from './Feel.jsx'
 import { whyText } from './Next.jsx'
 import { nextCycle } from '../../lib/wod/next.ts'
-import { gymNow } from '../../lib/gym/plan.ts'
 import './wod.css'
 
 export default function WodCard() {
@@ -27,15 +26,14 @@ export default function WodCard() {
   if (!c) {
     const last = w.past[0]
     const fresh = last && last.endedOn >= today
-    // Following a gym plan: no offer to swap it for something else on every visit.
-    if (!fresh && gymNow(S)) return null
-    const say = fresh ? nextCycle(S, w, today) : null
+    if (!fresh) return null
+    const say = nextCycle(S, w, today)
     return <div className="card" data-wod-card>
       <div className="card-head"><span className="card-head-g" aria-hidden="true"><Icon name="kettlebell" /></span>
-        <div className="card-head-t"><span className="card-head-title">{fresh && last.done === last.total ? t('Cycle finished') : t('WOD cycle')}</span>
-          <span className="card-head-sub">{fresh ? t('{0} of {1} sessions done. Your own plan is back.', last.done, last.total) : t('4 to 12 weeks written for your kit, your level and your time.')}</span></div></div>
+        <div className="card-head-t"><span className="card-head-title">{last.done === last.total ? t('Cycle finished') : t('WOD cycle')}</span>
+          <span className="card-head-sub">{t('{0} of {1} sessions done. Your own plan is back.', last.done, last.total)}</span></div></div>
       {say && <p className="wod-note" style={{ margin: '12px 0 0' }}><Icon name="lightbulb" /><span>{say.why.map(whyText).join(' ')}</span></p>}
-      <div className="wod-acts"><Button variant="tinted" onClick={() => nav('/plan/wod/new')}>{fresh ? t('Make the next one') : t('Make my cycle')}</Button></div>
+      <div className="wod-acts"><Button variant="tinted" onClick={() => nav('/plan/wod/new')}>{t('Make the next one')}</Button></div>
     </div>
   }
   const open = openSlots(c)

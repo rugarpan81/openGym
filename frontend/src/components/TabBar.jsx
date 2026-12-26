@@ -39,7 +39,7 @@ export default function TabBar({ onStart, onPick }) {
   if (!user && !isGuest) return null
   const cur = loc.pathname.split('/')[1] || 'home'
   // A screen without a tab of its own lights the tab it is opened from (Muscles from both).
-  const PARENT = { history: 'stats', 'structural-balance': 'stats', tools: 'stats', 'progress-photos': 'stats', measurements: 'stats', settings: 'home', checkin: 'home', muscles: 'library', trainer: 'home' }
+  const PARENT = { history: 'stats', 'structural-balance': 'stats', tools: 'stats', 'progress-photos': 'stats', measurements: 'stats', settings: 'home', clocks: 'home', checkin: 'home', muscles: 'library', trainer: 'home' }
   const parent = cur === 'muscles' && loc.state?.from === '/stats' ? 'stats' : PARENT[cur]
   const on = k => cur === k || parent === k
 
@@ -66,6 +66,8 @@ export default function TabBar({ onStart, onPick }) {
       // Today's plan done already: ask what to train instead of starting the same routine again.
       } else if (planDoneOn(S, todayISO())) { if (onPick) { onPick(); return } }
       else if (effectiveRoutines(S, todayISO()).some(r => r.ex.length)) { onStart(effectiveRoutineIds(S, todayISO())); return }
+      // Nothing planned: what there is to start, instead of a page with almost nothing on it.
+      if (onPick) { onPick(); return }
     }
     nav('/workout')
   }

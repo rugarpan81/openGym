@@ -21,7 +21,8 @@ export type Clock =
   /** A turn every `every` seconds, the blocks in turn, `rounds` times through all of them. */
   /** `turns`: how many there are when they do not come to whole rounds ("EMOM 10´" of three). */
   | { mode: 'every'; every: number; rounds: number; cap: number; turns?: number }
-  | { mode: 'onoff'; on: number; off: number; rounds: number; cap: number }
+  /** `rest`: between rounds, instead of the `off`. `turns` as in `every`. */
+  | { mode: 'onoff'; on: number; off: number; rounds: number; cap: number; rest?: number; turns?: number }
   | { mode: 'sets'; rounds: number; rest: number; cap: number }
   | { mode: 'list' }
 
@@ -92,8 +93,8 @@ export function clockIn(line: string): Found {
     return true
   }
   take(T(String.raw`(?:\bt\.?\s?c\.?|time\s*cap|\bcap)\s*[:.=]?\s*(TIME|\d+)`), m => { f.cap = secondsOf(m[1]!) })
-  take(T(String.raw`(?:rest|descans[oa]r?)\s*[:.-]?\s*(TIME)(?:\s*(?:btw|between|entre|x)\s*(?:amraps?|rounds?|sets?|series|rondas?)?)?|(TIME)\s*(?:rest|descanso)\b`), m => { f.rest = secondsOf(m[1] || m[2]!) })
   take(T(String.raw`(TIME)\s*(?:on|work|trabajo)\b\s*(?:[x/:,.+-]\s*)*(TIME)\s*(?:off|rest|descanso)\b`), m => { f.on = secondsOf(m[1]!); f.off = secondsOf(m[2]!) })
+  take(T(String.raw`(?:rest|descans[oa]r?)\s*[:.-]?\s*(TIME)(?:\s*(?:btw|between|entre|x)\s*(?:amraps?|rounds?|sets?|series|rondas?)?)?|(TIME)\s*(?:rest|descanso)\b`), m => { f.rest = secondsOf(m[1] || m[2]!) })
   take(/\btabata\b/i, () => { f.on = 20; f.off = 10; f.rounds = 8 })
   // Bare figures are lengths when there are three or more: "AMRAP 8 - 10 burpees" is one.
   take(T(String.raw`\bamraps?\s*:?\s*(TIME(?:\s*[-/]\s*TIME)+|\d+(?:\s*[-/]\s*\d+)+\s*[-/]\s*(?:TIME|\d+))(?=\s*(?:$|[,;:.(/-]))`), m => { f.caps = m[1]!.split(/[-/]/).map(x => secondsOf(x)); f.amrap = f.caps[0]! })
@@ -105,7 +106,7 @@ export function clockIn(line: string): Found {
   take(/\b(\d+)\s*(?:rounds?|rondas?|rds?|sets?|series|rft|vueltas?)\b(?:\s*(?:of|de)\b)?/i, m => { f.rounds = Number(m[1]); if (/rft/i.test(m[0])) f.fortime = true })
   take(/\bfor\s*time\b|\bpor tiempo\b|\brft\b|\bft\b/i, () => { f.fortime = true })
   take(/(?:^|\s)(\d+(?:\s*-\s*\d+){2,})(?=\s|$|:)/, m => { f.scheme = m[1]!.split('-').map(Number) })
-  if (f.every && !f.total) take(T(String.raw`(?:for|durante|x)\s*(TIME)`), m => { f.total = secondsOf(m[1]!) })
+  if ((f.every || f.on) && !f.total) take(T(String.raw`(?:for|durante|x)\s*(TIME)`), m => { f.total = secondsOf(m[1]!) })
   if (f.cap && f.ladder) f.left = f.left.replace(T(String.raw`\(?\s*(?:t\.?\s?c\.?|time\s*cap|cap)\s*[:.=]?\s*(?:TIME|\d+)\s*\)?`), ' ')
   return f
 }
@@ -142,7 +143,11 @@ function clockOf(f: Found, p: Part): Clock {
   // "AMRAP A", "AMRAP B": each its own, taken in turn, under "2 rounds, 4 on, 2 off" or with its own time
   if (f.ladder === 2 && !f.sets) return amrapOf(f, p, f.on || f.amrap || 0, f.rounds || 1, f.off || f.rest || 0)
   if (f.amrap) return amrapOf(f, p, f.amrap, Math.max(1, Math.round((f.sets || 1) / (f.sets && f.sets >= turns ? turns : 1))), f.rest || 0)
-  if (f.on) return { mode: 'onoff', on: f.on, off: f.off || 0, rounds: f.rounds || 1, cap }
+  if (f.on) {
+    const all = f.total || cap, off = f.off || 0
+    const said = f.rounds ? 0 : Math.round(all / (f.on + off)), rounds = f.rounds || Math.max(1, Math.round(said / turns))
+    return { mode: 'onoff', on: f.on, off, rounds, cap, ...(f.rest && f.rest !== off ? { rest: f.rest } : {}), ...(said > 0 && said !== rounds * turns ? { turns: said } : {}) }
+  }
   if (f.every) {
     const all = f.total || (!f.rounds ? cap : 0)
     // "5-5-3-3-1-1" every 1:30 is six turns
@@ -546,7 +551,7 @@ export function lengthOf(p: Part): number {
     return (c.caps ? sum(c.caps) : c.sets * turns * c.cap) + (c.rests ? sum(c.rests) : (c.sets * turns - 1) * c.rest)
   }
   if (c.mode === 'every') return c.every * c.rounds * turns
-  if (c.mode === 'onoff') return c.rounds * turns * (c.on + c.off)
+  if (c.mode === 'onoff') return (c.turns || c.rounds * turns) * (c.on + c.off) + (c.rest ? (c.rounds - 1) * (c.rest - c.off) : 0)
   return c.cap
 }
 /** The same line written the same way: what a choice made once is remembered under. */

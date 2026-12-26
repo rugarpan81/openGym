@@ -1542,8 +1542,10 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
       </Section>
       {ROOT_GROUPS.map(g => ({ ...g, ids: g.ids.filter(id => onRoot(id, ctx)) })).filter(g => g.ids.length).map(g => (
         <Section key={g.ids[0]} title={g.title && t(g.title)}>
-          {g.ids.map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}
-            value={preview[id]?.() || null} accessory="chevron" onClick={() => open(id)} className="sp-root-row" tour={'settings-' + id} />)}
+          {g.ids.flatMap(id => [<Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}
+            value={preview[id]?.() || null} accessory="chevron" onClick={() => open(id)} className="sp-root-row" tour={'settings-' + id} />,
+            // The WOD side's own kit, level and limits (views/Wod.jsx), beside the gym's Equipment.
+            id === 'equipment' && <Row key="wod" icon="kettlebell" iconTint="var(--orange)" title={t('My WOD profile')} accessory="chevron" onClick={() => nav('/plan/wod/me', { state: { from: '/settings' } })} className="sp-root-row" />])}
           {/* The phone app sets up its own Coach on the Coach page in Connections; in a hosted app the
               Coach is the server's, set up by an admin on the admin dashboard. Its admins get the
               same row, in the same place, straight to that card; nobody else has anything to set. */}

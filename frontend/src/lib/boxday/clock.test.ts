@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { clockFits, hasEnd, resultOf, startBoxRun, turnAt, turnsReached } from './clock.ts'
-import { readBoxText } from './read.ts'
+import { lengthOf, readBoxText } from './read.ts'
 import { boxDone, boxReopen } from '../box.js'
 import { elapsedOf, leftOf, lockCues, pauseRun, resumeRun, runStep, skipStep, stepAt, stepCount, stopRun, tickRun } from '../circuit.js'
 
@@ -88,6 +88,40 @@ describe('the clock of a pasted EMOM', () => {
   it('rings to the end of a long one with the phone asleep', () => {
     const plan = lockCues(startBoxRun(wod('WOD: EMOM 30´\n10 Burpees'), 0), { work: () => 'go', rest: () => 'rest', end: () => 'end' }, (id: string) => id)!
     expect([plan.cues.length, plan.cues.at(-1)]).toEqual([30, { dt: 1800e3, title: 'end' }])
+  })
+})
+
+describe('the clock of work and rest', () => {
+  const go = (text: string) => { const p = wod(text), run = startBoxRun(p, 0); return { p, run, at: (sec: number) => { const r = tickRun(run, sec * 1000).run, s = runStep(r); return r.ended ? 'end' : [s!.k, r.stations[s!.m]!.b, leftOf(r, sec * 1000)] } } }
+
+  it('gives each movement its turn, and ends without the last rest', () => {
+    const { p, at, run } = go('WOD: 3 rounds (30″ ON x 10″ OFF)\nBurpees\nAir squat\nPlank')
+    expect(clockFits(p)).toBe(true)
+    expect([5, 10, 40, 50, 90, 130].map(at)).toEqual([['prep', 0, 5], ['work', 0, 30], ['rest', 1, 10], ['work', 1, 30], ['work', 2, 30], ['work', 0, 30]])
+    expect([at(10 + 9 * 40 - 11), at(10 + 9 * 40 - 10)]).toEqual([['work', 2, 1], 'end'])
+    expect(resultOf(p, tickRun(run, 9e6).run)).toEqual({ rounds: 3 })
+    // Four turns done: one round of three.
+    expect(resultOf(p, stopRun(run, 175e3).run)).toEqual({ rounds: 1 })
+  })
+  it('does the whole list in a turn when it has figures, and A and B by turns', () => {
+    expect(go('WOD: 4 rounds 90″ on / 30″ off\n10 burpees\n10 air squat').run.stations.map(s => s.b)).toEqual([0, 0, 0, 0])
+    expect(go('WOD: 2 rounds (1´ ON x 30″ OFF)\nA) 5 Power Clean\nB) 8 T2B').run.stations.map(s => s.id)).toEqual(['A', 'B', 'A', 'B'])
+  })
+  it('takes the rest between rounds, and the rounds that fit in the time', () => {
+    const { p, at } = go('WOD: 2 rounds, 40″ work / 20″ rest\nBurpees\nAir squat\nRest 1´ between rounds')
+    expect(p.clock).toMatchObject({ mode: 'onoff', on: 40, off: 20, rounds: 2, rest: 60 })
+    expect([at(110), at(170)]).toEqual([['rest', 0, 60], ['work', 0, 40]])
+    expect(lengthOf(p)).toBe(280)
+    expect(go('WOD: 30″ ON / 30″ OFF for 10´\nBurpees\nAir squat').run.stations).toHaveLength(10)
+    expect(go('WOD: 30″ ON / 30″ OFF, cap 10´\nBurpees\nAir squat\nPlank').run.stations).toHaveLength(10)
+  })
+  it('does not guess', () => {
+    for (const t of ['WOD: 1´ ON / 1´ OFF\n50 cal erg\n50 burpees', 'WOD: Tabata\nBurpees\nAir squat', 'WOD: 5 rounds 1´ ON / 1´ OFF, cap 6´\n10 burpees', 'WOD: 5 rounds 1´ ON / 30″ OFF\n10 burpees\nRest 2´']) expect(clockFits(wod(t)), t).toBe(false)
+    expect(clockFits(wod('WOD: Tabata\nBurpees'))).toBe(true)
+  })
+  it('rings to the end of a long one with the phone asleep', () => {
+    const plan = lockCues(go('WOD: 20 rounds (30″ ON x 10″ OFF)\nBurpees\nAir squat\nPlank').run, { work: () => 'go', rest: () => 'rest', end: () => 'end' }, (id: string) => id)!
+    expect([plan.cues.length, plan.cues.at(-1)!.title]).toEqual([119, 'end'])
   })
 })
 

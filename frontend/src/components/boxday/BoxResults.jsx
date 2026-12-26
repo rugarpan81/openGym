@@ -19,7 +19,7 @@ export function clockText(c, turns = 1) {
     amrap: () => [c.caps ? 'AMRAP ' + c.caps.map(fmtClock).join(' / ') : (c.sets * turns > 1 ? c.sets * turns + ' × ' : '') + 'AMRAP' + (c.cap ? ' ' + fmtClock(c.cap) : ''), rest],
     fortime: () => [t('For time'), c.ladder ? t('1, then 2-1, up to {0}', c.ladder) : c.scheme ? c.scheme.join('-') : rounds(c.rounds), cap],
     every: () => [t('Every {0}', fmtClock(c.every)), c.turns ? fmtClock(c.turns * c.every) : rounds(c.rounds), cap],
-    onoff: () => [t('{0} work, {1} rest', fmtClock(c.on), fmtClock(c.off)), rounds(c.rounds), cap],
+    onoff: () => [t('{0} work, {1} rest', fmtClock(c.on), fmtClock(c.off)), c.turns ? fmtClock(c.turns * (c.on + c.off)) : rounds(c.rounds), c.rest ? t('{0} between rounds', fmtClock(c.rest)) : '', cap],
     sets: () => [tn('{0} set', '{0} sets', c.rounds), rest, cap],
   }[c.mode]
   return say ? say().filter(Boolean).join(' · ') : ''

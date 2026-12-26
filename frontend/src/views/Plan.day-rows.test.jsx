@@ -93,9 +93,9 @@ describe('Plan — Create plan', () => {
     return menuSheet.mock.calls.at(-1)[0].items
   }
 
-  it('offers the gym, WOD and a plan of your own', () => {
+  it('holds every way to a plan', () => {
     const items = create()
-    expect(items.map(i => i.label)).toEqual(['Gym', 'WOD', 'My own plan'])
+    expect(items.filter(Boolean).map(i => i.label)).toEqual(['Gym', 'WOD', 'My own plan', 'Load starter plan', 'Programmes'])
     items[0].onClick()
     expect(mocks.nav).toHaveBeenLastCalledWith('/plan/gym/new')
     items[1].onClick()

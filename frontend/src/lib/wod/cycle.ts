@@ -178,7 +178,8 @@ export function writeWeek(s: WodDoc, today: ISODate = todayISO(), startsOn?: ISO
   }
 }
 
-const isOurs = (s: WodDoc, c: Cycle): boolean => (s.queue as { wod?: string } | null | undefined)?.wod === c.id
+/** Whether the week in charge is the cycle's own. */
+export const isOurs = (s: WodDoc, c: Cycle): boolean => (s.queue as { wod?: string } | null | undefined)?.wod === c.id
 
 /** A cycle from what the wizard asked, already generated, or null when the limits leave nothing to do. */
 export function draftCycle(w: WodState, ask: { goal: Goal; weeks: number; days: number; minutes: number; seed?: number }, today: ISODate = todayISO()): Cycle | null {

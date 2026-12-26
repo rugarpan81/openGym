@@ -160,6 +160,13 @@ describe('Start once today’s plan is done', () => {
     expect(onPick).not.toHaveBeenCalled()
   })
 
+  it('opens the picker with nothing planned, not a page with almost nothing on it', () => {
+    const onPick = vi.fn()
+    act(() => { root.render(<TabBar onStart={() => {}} onPick={onPick} />) })
+    act(() => start().click())
+    expect(onPick).toHaveBeenCalledTimes(1)
+  })
+
   it('opens the picker instead of the same routine once it is logged today', () => {
     const onStart = vi.fn(), onPick = vi.fn()
     plan(true)

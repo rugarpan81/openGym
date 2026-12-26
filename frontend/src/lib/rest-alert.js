@@ -40,7 +40,7 @@ export function accentColors(key) {
 // `countdown: false` books the alert without the rest's countdown card (a count-in or a hold has
 // none: the card's buttons are the rest's).
 // As many as the longest EMOM has: a phone asleep books no more by itself.
-const MAX_CUES = 100
+const MAX_CUES = 200
 export function buildCues(cues) {
   if (!Array.isArray(cues)) return []
   return cues

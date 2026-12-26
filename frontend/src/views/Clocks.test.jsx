@@ -1,0 +1,81 @@
+// @vitest-environment happy-dom
+// The clocks on their own: set, started, and nothing left in the history.
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
+import { emptyDraft, keepDraft } from '../lib/boxday/save.ts'
+import Clocks from './Clocks.jsx'
+import Plan from './Plan.jsx'
+import Home from './Home.jsx'
+import { draftCycle, startCycle, wodOf } from '../lib/wod/cycle.ts'
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+const original = useStore.getState().S
+const T0 = new Date('2026-12-21T12:00:00').getTime()
+let root, el
+const screen = () => document.querySelector('[data-box-clock]')
+const btn = text => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === text || b.getAttribute('aria-label') === text)
+const tap = text => act(() => { const b = btn(text); if (!b) throw new Error('no button ' + text); b.click() })
+const at = sec => act(() => { vi.setSystemTime(T0 + 10_000 + sec * 1000); vi.advanceTimersByTime(250) })
+const mount = (View = Clocks) => act(() => { root = createRoot(el); root.render(<MemoryRouter><View /></MemoryRouter>) })
+
+beforeEach(() => {
+  vi.useFakeTimers(); vi.setSystemTime(T0); localStorage.clear()
+  useStore.setState({ S: { ...structuredClone(original), sound: false, workouts: [], active: null } })
+  el = document.createElement('div'); document.body.append(el)
+})
+afterEach(() => { act(() => root.unmount()); el.remove(); vi.useRealTimers(); useStore.setState({ S: original }) })
+
+it('runs an AMRAP of several blocks, counts its rounds and saves no workout', () => {
+  mount()
+  tap('Increase Blocks')
+  tap('Start the clock')
+  at(1)
+  expect(screen().querySelector('.cp-word').textContent).toBe('A')
+  tap('+1 round'); tap('+1 round')
+  at(12 * 60 + 5)
+  expect(screen().querySelector('.cp-word').textContent).toBe('Rest')
+  at(26 * 60 + 1)
+  expect(screen().textContent).toContain('A · 2 rounds')
+  expect(screen().querySelector('.bx-ask')).toBeNull()
+  tap('Done')
+  expect(screen()).toBeNull()
+  expect(useStore.getState().S.workouts).toEqual([])
+  expect(btn('Start the clock')).toBeTruthy()
+})
+
+it('counts down by its name, and comes back after a reload', () => {
+  mount()
+  tap('Countdown'); tap('Start the clock')
+  at(60)
+  act(() => root.unmount()); mount()
+  at(61)
+  expect(screen().querySelector('.cp-word').textContent).toBe('Countdown')
+  expect(screen().querySelector('.cp-time').textContent).toBe('3:59')
+  tap('Close'); tap('Stop the clock')
+  expect(btn('Tabata')).toBeTruthy()
+})
+
+it('does not start over the clock of the box’s WOD', () => {
+  keepDraft({ ...emptyDraft(), text: 'WOD: AMRAP 8', run: { p: 0, run: {} } })
+  mount(); tap('Start the clock')
+  expect(screen()).toBeNull()
+  expect(useUI.getState().toastMsg).toContain('Finish it first')
+})
+
+const withCycle = () => useStore.getState().update(s => { startCycle(s, draftCycle(wodOf(s), { goal: 'general', weeks: 4, days: 3, minutes: 60, seed: 1 })) }, false)
+it('Home says the cycle’s session of today once', () => {
+  withCycle(); mount(Home)
+  expect(document.querySelectorAll('[data-wod-card] .btn')).toHaveLength(1)
+  expect(document.querySelector('[data-tour="today"]')).toBeNull()
+})
+it('Plan never offers to take the week from the cycle', () => {
+  withCycle(); mount(Plan)
+  expect(el.textContent).toContain('WOD cycle')
+  expect(el.textContent).not.toContain('Externally managed')
+  expect(btn('Use this rotation')).toBeUndefined()
+  expect(btn('Open the cycle')).toBeTruthy()
+})

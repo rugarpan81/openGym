@@ -86,6 +86,10 @@ resultado. Todo con reglas y sin conexión.
 - Con «21-15-9» en unas líneas sí y en otras no, `Part.mixed` avisa y no se inventan rondas.
 - `detail.ts` reparte el entreno guardado por partes (historial y "Copiar como texto") y dice qué falta
   antes de guardar. Los guardados antes de la 1.4.7009 no llevan `lines`: se vuelve a leer su texto.
+- **Relojes sueltos** (`/clocks`: `lib/clocks.ts`, `views/Clocks.jsx`): AMRAP, por tiempo, EMOM, trabajo y descanso,
+  Tabata y cuenta atrás, fuera de cualquier WOD. Cada uno es una parte inventada sin ejercicios sobre el reloj de la
+  nota (`BoxDayClock` con `plain`). No guardan nada en el historial; los ajustes y el reloj en marcha, en `gym_clocks`
+  de este móvil. Uno a la vez, porque comparten la alarma: no arrancan con un entrenamiento o el reloj del box en marcha.
 - **Reloj de la nota** (`clock.ts`, `components/boxday/BoxDayClock.jsx`), sobre `circuit.js`. Vive en la nota
   (`draft.run`), nunca en el historial, y lo que mide va directo al resultado de la parte (`resultOf`).
   - AMRAP: preparación, A, descanso, B. Intervalos con una estación por turno, cada una con su duración y su
@@ -94,8 +98,11 @@ resultado. Todo con reglas y sin conexión.
   - EMOM: una estación por turno, incluidos los de descanso. Si los bloques no caben justos, dura lo que
     dice el texto (`clock.turns`). Al pararlo antes, solo cuentan las rondas enteras.
   - Por tiempo: cuenta hacia arriba. «Terminado» guarda la marca; si llega al límite, pregunta hasta dónde.
-  - No sale en trabajo/descanso (`onoff`), en series sueltas, si hay más o menos duraciones que bloques, ni si
-    el texto da dos duraciones que no cuadran. Los pitidos suenan con la página del box abierta; fuera de
+  - Trabajo/descanso (`onoff`): una estación por turno de todo el reloj. Cada ejercicio sin cifras es un turno;
+    con cifras, la lista entera. Un descanso escrito entre rondas ocupa el lugar del corto (`clock.rest`).
+  - No sale en series sueltas, si hay más o menos duraciones que bloques, si el texto da dos duraciones que no
+    cuadran, en un trabajo/descanso de un solo turno sin rondas dichas, ni en un Tabata de varios ejercicios
+    (pueden ser ocho seguidas de cada uno o por turnos). Los pitidos suenan con la página del box abierta; fuera de
     ella, solo los avisos del teléfono.
 - "Pegar y leer" (`paste.ts`) usa en Android un complemento propio, `PasteTextPlugin.java`: la vista web
   no deja leer el portapapeles.
@@ -223,3 +230,12 @@ atrás y las rondas no tienen pantalla en el reloj.
 El código es AGPL-3.0: si repartes la app, el código debe estar disponible. Las animaciones son de
 Gym visual y solo pueden ir en una versión **no comercial**, a 180 px y con su aviso (NOTICE.md).
 "CrossFit" es una marca registrada; la app no la usa.
+
+## Dónde está cada cosa
+
+- **Inicio**: la sesión de hoy (una vez), «WOD de mi box» y «Relojes», la semana y las tarjetas propias. Sin plan,
+  una sola tarjeta para crearlo.
+- **Empezar**: la sesión de hoy; sin ella, o con pulsación larga, la lista de lo que se puede empezar.
+- **Plan**: «Crear plan» reúne todas las formas de crear uno; el otro botón solo comparte, imprime e importa. Con un
+  ciclo en marcha la semana es suya (`isOurs`) y se cambia desde su página, sin «Usar esta rotación».
+- **Progreso → Más**: «WOD: mi evolución», si se ha usado la parte WOD. **Ajustes**: «Mi perfil WOD» junto a Equipo.

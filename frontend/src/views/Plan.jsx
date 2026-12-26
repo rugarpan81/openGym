@@ -33,6 +33,8 @@ import {
   chooseRotation, chooseFixedWeek, sequenceOf, isSimpleSequence, segmentAt, REST,
 } from '../lib/rotation.js'
 import { isOn } from '../lib/modules.js'
+import { isOurs, wodOf } from '../lib/wod/cycle.ts'
+import { goalName } from '../lib/wod/names.ts'
 import { groupRoutines, folderOpen, setFolderOpen } from '../lib/routine-folders.js'
 import { isFavRoutine } from '../lib/routine-favs.js'
 import { routineFromWorkoutSheet } from '../components/RoutineFromWorkout.jsx'
@@ -162,8 +164,7 @@ export default function Plan() {
      without it. */
   const showCoach = isOn(S, 'coach') && coachAvailable(config, user, { demo: DEMO, mobile: MOBILE, coachMode })
 
-  // Share, print, import and starter plans: one menu behind the header button, so the
-  // two views below are only about the plan itself.
+  // Share, print and import: one menu behind the header button. What makes a plan is in Create plan.
   const openMenu = () => {
     const has = planHasRoutines(S)
     menuSheet({
@@ -174,21 +175,19 @@ export default function Plan() {
         { icon: 'note', label: t('Print / Save as PDF'), disabled: !has, onClick: printWholePlan },
         { icon: 'download', label: t('Import a plan file'), onClick: () => fileRef.current?.click() },
         { icon: 'qr', label: t('Scan a QR code'), sub: t('A routine from a friend’s phone, the website or the poster by the squat rack.'), onClick: () => import('../components/ScanCode.jsx').then(m => m.scanQrCode()) },
-        { icon: 'clipboard', label: t('Load starter plan'), onClick: starterPlanSheet },
-        { icon: 'history', label: t('Routine from a past workout'), disabled: !routineSources(S.workouts, 1).length, onClick: () => routineFromWorkoutSheet(id => nav('/plan/r/' + id)) },
-        { icon: 'kettlebell', label: t('WOD cycle'), sub: t('4 to 12 weeks written for your kit, your level and your time.'), onClick: () => nav('/plan/wod') },
-        { icon: 'clipboard', label: t('My box’s WOD'), sub: t('Paste it and note how it went.'), onClick: () => nav('/plan/box') },
-        { icon: 'calendar', label: t('Programmes'), sub: t('Your routines as a block of weeks, with starter programmes to try.'), onClick: () => nav('/plan/programmes') },
       ],
     })
   }
-  // The three ways to a plan, in sight: behind the share icon nobody found them.
+  // Every way to a plan, in one place: behind the share icon nobody found them.
   const openCreate = () => menuSheet({
     title: t('How do you want to train?'),
     items: [
       { icon: 'dumbbell', label: t('Gym'), sub: t('8 weeks from a few questions: goal, days, time and what you have.'), onClick: () => nav('/plan/gym/new') },
       { icon: 'kettlebell', label: t('WOD'), sub: t('4 to 12 weeks written for your kit, your level and your time.'), onClick: () => nav(S.wod?.cycle ? '/plan/wod' : '/plan/wod/new') },
       { icon: 'pencil', label: t('My own plan'), sub: t('Starts an empty routine: you pick the exercises.'), onClick: () => newRoutine(update, nav) },
+      { icon: 'clipboard', label: t('Load starter plan'), onClick: starterPlanSheet },
+      { icon: 'calendar', label: t('Programmes'), sub: t('Your routines as a block of weeks, with starter programmes to try.'), onClick: () => nav('/plan/programmes') },
+      routineSources(S.workouts, 1).length > 0 && { icon: 'history', label: t('Routine from a past workout'), onClick: () => routineFromWorkoutSheet(id => nav('/plan/r/' + id)) },
     ],
   })
   const pickFile = ev => { const f = ev.target.files[0]; ev.target.value = ''; importPlanFile(f) }
@@ -196,6 +195,7 @@ export default function Plan() {
   const mode = scheduleModeOf(S)
   // A running programme wrote the schedule below (lib/programmes.js); the strip says whose it is.
   const progChip = programmeChip(S)
+  const cycle = wodOf(S).cycle
 
   return <div className="narrow plan">
     {/* With the Coach's button too, the buttons take a line of their own on a phone. */}
@@ -213,6 +213,9 @@ export default function Plan() {
       options={[{ value: 'schedule', label: t('Schedule') }, { value: 'routines', label: t('Routines') }]} />
     {progChip && <button type="button" className="prog-strip" onClick={() => nav('/plan/programmes')}>
       <Icon name="calendar" /><span className="grow">{S.programmes?.[S.programme?.id]?.name || t('Programme')}</span><span className="tag acc">{progChip}</span>
+    </button>}
+    {cycle && <button type="button" className="prog-strip" onClick={() => nav('/plan/wod')}>
+      <Icon name="kettlebell" /><span className="grow">{t('WOD cycle')} · {goalName(cycle.goal)}</span><span className="tag acc">{t('Week {0} of {1}', cycle.w + 1, cycle.weeks)}</span>
     </button>}
     {view === 'routines'
       ? <Routines S={S} update={update} nav={nav} />
@@ -252,6 +255,9 @@ function Schedule({ S, update, nav, mode }) {
   // saved rotation here — that's what makes it someone else's to write, not this app's.
   const managed = !!liveQ && !!S.rotation && liveQ.rotationId === S.rotation.id
   const external = !!liveQ && !managed
+  // The WOD cycle's own week: read-only here too, but it is this app's, and changed on its page.
+  const cycle = wodOf(S).cycle
+  const byCycle = !!cycle && isOurs(S, cycle)
   const recovery = queueRecovery(S)
   const qv = liveQ ? queueView(S, todayISO()) : null
 
@@ -344,7 +350,7 @@ function Schedule({ S, update, nav, mode }) {
       <Row icon="repeat" iconTint="var(--orange)" title={t('How you train')}>
         {/* A planner's own queue is not this app's to switch off: text, not a control. */}
         {external
-          ? <span className="small dim plan-mode-locked">{t('Rotation')} · {t('Externally managed')}</span>
+          ? <span className="small dim plan-mode-locked">{byCycle ? t('WOD cycle') : `${t('Rotation')} · ${t('Externally managed')}`}</span>
           : <Segmented className="seg-inline" value={mode} onChange={setMode}
               options={[{ value: 'week', label: t('Fixed Week') }, { value: 'rotation', label: t('Rotation') }]} />}
       </Row>
@@ -374,7 +380,7 @@ function Schedule({ S, update, nav, mode }) {
       <p className="sect-f">{t('Want two routines on one day? Tap the day and pick both.')}</p>
     </> : <div className="rotation">
       <div className="row between plan-sec-h">
-        <h4 className="sec">{t('The loop')}{external && <span className="tag" style={{ marginInlineStart: 8 }}>{t('Externally managed')}</span>}</h4>
+        <h4 className="sec">{t('The loop')}{external && !byCycle && <span className="tag" style={{ marginInlineStart: 8 }}>{t('Externally managed')}</span>}</h4>
         {/* A coach's own queue is read-only here: the one way to change what it holds is to
             adopt it first ("Use this rotation" below), never a tap on one of its rows. */}
         {!external && <div className="row plan-sec-acts" style={{ gap: 6 }}>
@@ -422,7 +428,8 @@ function Schedule({ S, update, nav, mode }) {
         {external ? '' : editing ? t('Drag to reorder. Tap the minus to take one out.') : t('Trained out of order? Just pick another routine on Home.')}
       </p>}
       <div className="row" style={{ gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-        {external && <Button size="sm" variant="tinted" aria-label={t('Use this rotation')} onClick={adopt}>{t('Use this rotation')}</Button>}
+        {byCycle && <Button size="sm" variant="tinted" icon="kettlebell" onClick={() => nav('/plan/wod')}>{t('Open the cycle')}</Button>}
+        {external && !byCycle && <Button size="sm" variant="tinted" aria-label={t('Use this rotation')} onClick={adopt}>{t('Use this rotation')}</Button>}
         {/* Throws the current round away and starts the saved loop again today; nothing logged
             before this moment counts for it (startNewPass, the strict pass). */}
         {!!liveQ && !external && <Button size="sm" icon="reset" aria-label={t('Start the loop over')}

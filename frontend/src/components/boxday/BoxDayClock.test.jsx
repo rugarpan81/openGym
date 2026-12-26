@@ -135,6 +135,17 @@ it('a "for time" counts up, and its time is the result', () => {
   expect([w.box.parts[0].res, w.entries.map(e => e.sets.length)]).toEqual([{ done: true, sec: 100 }, [3, 3]])
 })
 
+it('work and rest goes movement by movement', () => {
+  board('WOD: 2 rounds (30″ ON x 10″ OFF)\nBurpees\nGoblet Squat')
+  tap('Start the clock')
+  at(1)
+  expect([word(), screen().textContent.includes('Interval 1 of 4'), screen().textContent.includes('Up next')]).toEqual(['Work', true, true])
+  at(31)
+  expect([word(), screen().textContent.includes('Interval 1 of 4'), screen().textContent.includes('Burpees'), screen().textContent.includes('Goblet Squat')]).toEqual(['Rest', true, false, true])
+  at(151)
+  expect(loadDraft().res[0].rounds).toBe(2)
+})
+
 it('a "for time" cut by its cap asks how far it got', () => {
   board('WOD: 3 rounds for time, cap 12´\n10 Burpees\n10 Goblet Squat (24/16)')
   tap('Start the clock')
