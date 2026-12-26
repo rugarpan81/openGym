@@ -2,6 +2,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { DAYS12, THREE_AMRAPS, ON_OFF, CHIPPER, ROUNDS, COMPLEX, SAMPLES } from './samples.ts'
 import { SPRINT, TWO_AMRAPS, THREE_RM, SYNCHRO, INTERVALS, WALL_CLIMB, SAMPLES2 } from './samples2.ts'
+import { HIGH_BOX } from './samples3.ts'
+import { missingIn, shownParts } from './detail.ts'
+import { workoutText } from '../workout-text.js'
+import { boxHeads } from '../../components/boxday/BoxResults.jsx'
 import { readBoxText, lengthOf, readMoves, secondsOf } from './read.ts'
 import { matchName } from './names.ts'
 import { buildBoxWorkout, emptyDraft, figures, keepDraft, linesOf, loadDraft, nameOf, recall } from './save.ts'
@@ -89,8 +93,8 @@ describe('reading', () => {
       const hit = matchName(o.name)
       if (hit.id) expect(EXIDX).toHaveProperty(hit.id)
     }
-    expect(matchName('Plate Ground To Overhead').id).toBeNull()
-    expect(matchName('Chest to bar')).toMatchObject({ near: true })
+    expect(matchName('Medball Ground To Overhead').id).toBeNull()
+    expect(matchName('Burpee to target')).toMatchObject({ near: true })
     expect(matchName('Zorbing').id).toBeNull()
   })
 })
@@ -128,7 +132,7 @@ describe('saving', () => {
     expect(w.entries[0]!.sets.map(s => s.w)).toEqual([60, 65, 70, 70, 70])
     expect((w.entries[0] as { noProg?: boolean }).noProg).toBeUndefined()
     const c = buildBoxWorkout(S(), draft(COMPLEX, { edits: { [key(COMPLEX, /^2 Deadlift/)]: { kg: '70' } } }), save).workout
-    expect(c.entries.map(e => [e.id, e.sets.length, e.sets[0]!.w])).toEqual([['0032', 4, 70], ['1520', 4, 70], ['1200', 4, 70]])
+    expect(c.entries.map(e => [e.id, e.sets.length, e.sets[0]!.w])).toEqual([['0032', 4, 70], ['5704', 4, 70], ['1200', 4, 70]])
   })
   it('takes the sets of a 3RM from the weights, and fewer sets than the board says', () => {
     const k = key(THREE_RM, /3RM/)
@@ -189,6 +193,65 @@ it('a light box WOD does not lower a 1RM the athlete typed in; its strength work
   const ref = (s: LogProfile) => refKg(loadCtx(s as never, athlete as never, { items: [], u: 'kg' } as never, 0, today), 'clean')
   expect(ref(mk(true))).toBe(100)
   expect(ref(mk(false))).toBeLessThan(65)
+})
+
+describe('the day that came back wrong from the phone', () => {
+  const k = (re: RegExp) => key(HIGH_BOX, re)
+  const full = () => draft(HIGH_BOX, { edits: { [k(/Touch and Go/)]: { kg: '100' }, [k(/T2B/)]: { reps: '12 10 9 8' }, [k(/HSPU/)]: { reps: '12 4' } } })
+  it('takes the figure on a box for its height, and never for kilos', () => {
+    const o = (t: string) => readMoves(t)[0]!.opts[0]!
+    expect(o('12 High Box Jump Over ( 75/60 )')).toEqual({ name: 'High Box Jump Over', n: [12, 12], unit: 'reps', h: [75, 60] })
+    expect(o('10 Burpee box jump over (24/20)').h).toEqual([24, 20])
+    expect(o('20 Box step ups (60/50)').h).toEqual([60, 50])
+    for (const t of ['10 DB Box Step Over (22,5/15)', '12 Box step ups (20/15)', '5 Box Squat (100/70)', '10 Box step up (40/30 kg)']) expect(o(t).w, t).toBeTruthy()
+    const box = buildBoxWorkout(S(), full(), save).workout.entries.find(e => e.id === '3887')!
+    expect(box.sets.map(s => [s.w, s.r])).toEqual([[0, 15], [0, 15], [0, 15], [0, 15]])
+  })
+  it('reads its clock past the full stop, and gives the session no name made of one', () => {
+    const day = readBoxText(HIGH_BOX)
+    expect(day.parts.map(p => p.clock)).toEqual([{ mode: 'amrap', cap: 300, sets: 1, rest: 0 }, { mode: 'every', every: 60, rounds: 5, cap: 0 }, { mode: 'onoff', on: 90, off: 30, rounds: 4, cap: 0 }])
+    expect(lengthOf(day.parts[2]!)).toBe(16 * 60) // four of A and four of B, as the box counts it
+    expect(nameOf(day)).toBeNull()
+    expect(day.parts.flatMap(p => p.unread)).toEqual([])
+    expect(matchName('D.U.').id).toBe('3885')
+  })
+  it('does not take a movement for another whose name it holds', () => {
+    const want: Record<string, string> = {
+      'Inverted Row': '0499', 'Calorie Row': '1161', 'Bench Press inclinado': '0047', 'Bench Press': '0025', 'Sumo Deadlift': '0117', 'Sumo Deadlift High Pull': '1199',
+      'Stiff leg deadlift': '0032', 'One Leg Romanian Deadlift': '1756', 'Romanian Deadlift': '0085', 'Deadlift Rack Pull': '0074', 'Barbell Lunge': '0054', 'DB Lunges': '4295',
+      'Alt. Medball Lunges': '1581', 'Walking Lunges': '1460', 'Jumping Lunges': '3582', 'Chin Ups': '1326', 'Pull-ups': '0652', 'Weighted Pull-ups': '0841', 'Ring Pull-ups': '5522',
+      'Single Unders': '2612', 'Double Unders': '3885', 'Tire Flips': '2459', 'Lateral Bounds': '3095', 'GHD Sit-ups': '10639', 'GHD Hip Extensions': '4762', 'Run Backwards': '4258', Run: '0685',
+      'Squat Clean': '5287', 'Power Clean': '0648', 'Hang Squat Clean': '1520', 'DB Squat Clean': '0295', 'Alt Kettlebell Pull through': '7229', 'Hand Release Push Up': '3947', 'Push Up': '0662', 'Broad Jump': '1600', 'High Box Jump Over': '3887',
+    }
+    expect(Object.fromEntries(Object.keys(want).map(n => [n, matchName(n).id]))).toEqual(want)
+    expect(matchName('Swim')).toMatchObject({ near: true })
+  })
+  it('says what is blank before saving, and nothing when it is all there', () => {
+    const ask = (d: Draft) => { const { parts } = readBoxText(HIGH_BOX); return missingIn(parts, parts.map((p, i) => linesOf(S(), p, i, d)), d.res) }
+    expect(ask(draft(HIGH_BOX))).toEqual({ reps: ['T2B', 'HSPU'], kg: ['Touch and Go Deadlift'], result: [] })
+    expect(ask(full())).toEqual({ reps: [], kg: [], result: [] })
+    const { parts } = readBoxText(DAYS12)
+    expect(missingIn(parts, parts.map((p, i) => linesOf(S(), p, i, draft(DAYS12))), {}).result).toEqual([1])
+  })
+  it('copies as text with the parts apart, and no kilos on a rope', () => {
+    const w = buildBoxWorkout(S(), full(), save).workout
+    const text = workoutText(w, { unit: 'kg', nameOf: (e: { id: string }) => e.id, heads: boxHeads(w) } as never)
+    expect(text).toContain('Strength · Every 1:00 · 5 rounds\n4 Touch and Go Deadlift\n2 Wall Climb\n\n0032')
+    expect(text).toContain('WOD · 1:30 work, 0:30 rest · 4 rounds\nA) 40 DU + Max T2B\nB) 15 High Box Jump Over (75 cm) + Max HSPU\n\n3885\n40, 40, 40, 40')
+  })
+  it('shows strength apart from the WOD, with every exercise once', () => {
+    const w = buildBoxWorkout(S(), full(), save).workout
+    const ids = (x: typeof w) => shownParts(x)!.map(p => [p.kind, p.items.map(i => x.entries[i]!.id)])
+    expect(ids(w)).toEqual([['strength', ['0032', '5234']], ['wod', ['3885', '3891', '3887', '5151']]])
+    // One saved by the version before has no lines: its text is read again.
+    const old = JSON.parse(JSON.stringify(w)); for (const p of old.box.parts) delete p.lines
+    expect(ids(old)).toEqual(ids(w))
+    old.entries = old.entries.filter((e: { id: string }) => e.id !== '3891')
+    expect(shownParts(old)![1]!.blank).toEqual(['T2B'])
+    // An exercise added by hand afterwards stays with the ones before it.
+    old.entries.push({ id: '0025', sets: [] })
+    expect(shownParts(old)!.flatMap(p => p.items).sort()).toEqual([0, 1, 2, 3, 4, 5])
+  })
 })
 
 describe('the note kept until it is saved', () => {

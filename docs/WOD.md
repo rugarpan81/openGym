@@ -18,6 +18,7 @@ nivel y el tiempo de cada persona. Todo son reglas, sin conexión y sin IA.
 | `frontend/src/lib/wod/routine.ts` | Convierte una sesión en una rutina normal de openGym |
 | `frontend/src/views/Wod.jsx`, `WodProgress.jsx`, `components/wod/` | Pantallas |
 | `frontend/src/locales-wod/es.js` | Textos en español (las claves son el texto en inglés) |
+| `frontend/src/lib/wod/own.ts`, `frontend/public/exercise-media/own/` | Ejercicios propios que el catálogo no tiene y animaciones propias (también las que sustituyen a `5287` y `1520`). Nunca dentro de `catalogue/`. Vídeo WebP de 180 px y foto `<id>-still.webp`; los ids `wod-…` no se cambian nunca |
 | `frontend/src/locales-wod/exercises-es.js` | Descripción y pasos en español de los ejercicios que el catálogo solo tiene en inglés |
 | `frontend/src/components/wod/Help.jsx` | Glosario (AMRAP, RPE, 1RM…) y para qué sirve cada bloque |
 | `frontend/src/lib/wod/source.ts` | Enlaces al código de esta versión y al openGym original |
@@ -79,9 +80,15 @@ resultado. Todo con reglas y sin conexión.
   `S.wod` se sincroniza como un solo valor. Las elecciones de la próxima vez se leen de ahí.
 - Los WOD llevan `noProg`, y uno hecho ligero no baja un 1RM escrito a mano (`load.ts`, `refKg`). La
   fuerza sí cuenta.
+- La cifra junto a un cajón es su altura (`Opt.h`), nunca kilos.
+- `detail.ts` reparte el entreno guardado por partes (historial y "Copiar como texto") y dice qué falta
+  antes de guardar. Los guardados antes de la 1.4.7009 no llevan `lines`: se vuelve a leer su texto.
 - "Pegar y leer" (`paste.ts`) usa en Android un complemento propio, `PasteTextPlugin.java`: la vista web
   no deja leer el portapapeles.
 - La nota sin guardar vive solo en el dispositivo (`gym_box_draft`).
+- `boxday.styles.test.ts` recoge las formas de escribir vistas en dos años de sesiones de un box, con
+  líneas inventadas. Los textos reales no van en el repositorio. Mejor dejar un nombre sin ejercicio
+  que darle uno que solo suena parecido («kip swing» no es un swing con kettlebell).
 
 ## Adaptación (`adapt.ts`)
 

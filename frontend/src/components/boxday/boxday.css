@@ -21,7 +21,11 @@
 .bday-ask .bday-in+.bday-in{margin-top:10px}
 .bday-ask .seg{margin-bottom:10px}
 .bday-res{margin:0 0 12px;padding:12px 14px;border-radius:var(--r-card);background:var(--surface-3)}
-.bday-res-i+.bday-res-i{margin-top:10px}
+.bday-hist{margin-bottom:12px}
+.bday-hist section+section{margin-top:18px}
+.bday-res-b{display:flex;gap:8px;margin-top:4px;font-size:var(--fs-subhead);line-height:1.4;overflow-wrap:anywhere}
+.bday-res-b b{color:var(--acc-ink)}
+.bday-res-n{margin-top:6px;font-size:var(--fs-footnote);color:var(--orange)}
 .bday-res-h{display:flex;gap:7px;font-size:var(--fs-footnote);line-height:1.4;color:var(--label-2)}
 .bday-res-h .icn{flex:none;margin-top:2px}
 .bday-res-v{font-size:var(--fs-title3);font-weight:700;font-variant-numeric:tabular-nums}

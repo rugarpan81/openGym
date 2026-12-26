@@ -21,7 +21,7 @@ const localePacks = import.meta.glob('../locales/*.js')
 // openGym WOD's own strings, kept beside the locale packs so an update from upstream never conflicts
 // with them. Spanish so far; every other language shows them in English.
 const wodPacks = import.meta.glob('../locales-wod/*.js')
-// Its words for the exercises the catalogue has only in English: { id: { d: what it is, s: steps } }.
+// Its words for the exercises the catalogue has only in English: { id: { d: what it is, s: steps, n: name } }.
 const wodExercises = base => '../locales-wod/exercises-' + base + '.js'
 const under = (ours, field, theirs) => (ours ? { ...Object.fromEntries(Object.entries(ours).filter(([, x]) => x[field]).map(([id, x]) => [id, x[field]])), ...theirs } : theirs)
 const instrPacks = import.meta.glob('../instr/*.js')
@@ -82,7 +82,7 @@ export async function setLang(l, showEn, enOnly) {
     base === 'en' || !INSTR_LANGS.includes(base) ? null : pack(instrPacks, '../instr/' + base + '.js', null),
     base === 'en' || !EXERCISE_NAME_LANGS.includes(base) ? null : pack(exerciseNamePacks, '../exercise-names/' + base + '.js', null),
   ])
-  _setLangState(l, derivePack(l, { ...wodDict, ...dict }), derivePack(l, under(wodEx, 's', instr)), derivePack(l, exerciseNames), show, only)
+  _setLangState(l, derivePack(l, { ...wodDict, ...dict }), derivePack(l, under(wodEx, 's', instr)), derivePack(l, under(wodEx, 'n', exerciseNames)), show, only)
   if (detailsLoaded) loadDetails()
   document.documentElement.lang = l
   document.documentElement.dir = RTL_LANGS.has(l) ? 'rtl' : 'ltr'

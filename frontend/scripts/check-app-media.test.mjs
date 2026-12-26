@@ -93,9 +93,12 @@ describe('check-app-media', () => {
 
   it('agrees with lib/exercises.js on the file names of the real catalogue', async () => {
     const { gifSrc, imgSrc } = await import('../src/lib/exercises.ts')
-    const { clips, stills } = wantedMedia(EXDB, '.mp4')
+    // Without the ones openGym WOD shows its own animation of (lib/wod/own.ts, own.test.js)
+    const { ownClip } = await import('../src/lib/wod/own.ts')
+    const theirs = EXDB.filter(ex => !ownClip(ex.id))
+    const { clips, stills } = wantedMedia(theirs, '.mp4')
     const fromApp = new Set(), stillsApp = new Set()
-    for (const ex of EXDB) for (const fig of ['male', 'female']) {
+    for (const ex of theirs) for (const fig of ['male', 'female']) {
       if (ex.gif) fromApp.add(gifSrc(ex, fig).replace('exercise-media/clip/', ''))
       if (ex.img) stillsApp.add(imgSrc(ex, fig).replace('exercise-media/still/', ''))
     }

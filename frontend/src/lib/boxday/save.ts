@@ -35,7 +35,9 @@ export interface Result {
 export interface Draft { text: string; which: 0 | 1; edits: Record<string, Edit>; res: Record<number, Result>; d?: string; min?: number }
 export const emptyDraft = (which: 0 | 1 = 0): Draft => ({ text: '', which, edits: {}, res: {} })
 
-export interface BoxResult { kind: PartKind; title: string; clock: Clock; blocks: string[]; res: Result }
+/** A line of the board as it was done: its block, the option taken and the exercise behind it. */
+export interface BoxLine { b: number; opt: Opt; id: string | null; off?: true }
+export interface BoxResult { kind: PartKind; title: string; clock: Clock; blocks: string[]; res: Result; lines?: BoxLine[] }
 /** Kept on the workout: the text as it was pasted, the results, and the choices to offer next time. */
 export interface BoxRecord { text: string; which: 0 | 1; parts: BoxResult[]; picks: Record<string, { o?: string; id?: string }> }
 type BoxWorkout = Workout & { box?: BoxRecord }
@@ -103,14 +105,14 @@ export function linesOf(S: LogProfile, part: Part, p: number, draft: Draft, mem 
       const typedKg = figures(e.kg)
       let kg = typedKg.length ? typedKg : said > 0 ? [said] : []
       // A complex is done with one bar: its first weight is the others' too.
-      if (!kg.length && move.plus && lead?.kg.length && id && lead.id && EXIDX[id]?.eq === EXIDX[lead.id]?.eq) kg = lead.kg
+      if (!kg.length && move.plus && lead?.kg.length && id && lead.id && gearOf(id) === gearOf(lead.id)) kg = lead.kg
       const typedReps = wholes(e.reps)
       const n = opt.range ? opt.range[0] : opt.n?.[draft.which]
       const holds = opt.unit === 'sec' && !!id && isHold(id)
       const counts = !!id && (opt.unit === undefined || opt.unit === 'reps' || holds)
       const line: Line = {
         key, move, opt, at, id, near: !own && !!hit.near, others: own || hit.id ? [] : hit.others || [], kg,
-        reps: typedReps.length ? typedReps : n && !opt.max ? [Math.round(n)] : [], typed: typedReps.length > 0,
+        reps: typedReps.length ? typedReps : opt.seq ? opt.seq : n && !opt.max ? [Math.round(n)] : [], typed: typedReps.length > 0,
         off: !!e.off, counts, rows: [],
       }
       if (!move.plus) lead = line
@@ -138,14 +140,16 @@ function fill(part: Part, blocks: Line[][], res: Result): void {
   const each = (l: Line, asked: number): void => {
     // More weights than sets: a set for each ("to find 3RM": 80 90 100).
     const rounds = Math.min(100, res.rounds ?? (part.kind === 'strength' ? Math.max(asked, l.kg.length) : asked))
-    if (l.typed && (l.reps.length > 1 || l.opt.max)) l.reps.forEach(n => put(l, n))
+    if (l.move.once) { if (rounds > 0) l.reps.slice(0, 1).forEach(n => put(l, n)) }
+    else if (l.typed && (l.reps.length > 1 || l.opt.max)) l.reps.forEach(n => put(l, n))
+    else if (l.opt.seq && !l.typed) l.reps.slice(0, res.rounds ?? undefined).forEach(n => put(l, n))
     else if (l.reps.length) for (let r = 0; r < rounds; r++) put(l, l.reps[0]!)
   }
   /** What a round asks of every line, in order. */
   const round = (block: Line[], r: number): [Line, number][] => {
     if (c.mode === 'fortime' && c.ladder) return block.slice(0, r + 1).reverse().map(l => [l, l.reps[0] || 0])
     const step = c.mode === 'fortime' ? c.scheme?.[r] : undefined
-    return block.map(l => [l, l.typed ? l.reps[Math.min(r, l.reps.length - 1)]! : l.opt.n || l.opt.range || !step ? l.reps[0] || 0 : l.opt.max ? 0 : step])
+    return block.map(l => [l, l.move.once && r > 0 ? 0 : l.typed || l.opt.seq ? l.reps[Math.min(r, l.reps.length - 1)]! : l.opt.n || l.opt.range || !step ? l.reps[0] || 0 : l.opt.max ? 0 : step])
   }
   const scored = (block: Line[], s: Score | undefined, most: number): void => {
     const rounds = Math.max(0, Math.min(most, Math.floor(s?.rounds || 0)))
@@ -179,6 +183,11 @@ function fill(part: Part, blocks: Line[][], res: Result): void {
   }
 }
 
+/** A skipping rope has no kilos to say. */
+// The catalogue has two words for the same bar.
+const gearOf = (id: string): string | undefined => EXIDX[id]?.eq?.replace('olympic ', '')
+const noKilos = (l: Line): boolean => !!l.id && !l.kg.length && EXIDX[l.id]?.eq === 'rope'
+
 /** The session's name in the history: the WOD's own, or null for "Box WOD". */
 export const nameOf = (day: BoxText): string | null => day.parts.find(p => p.kind === 'wod' && p.title)?.title.slice(0, 80) || null
 
@@ -189,7 +198,8 @@ export function buildBoxWorkout(S: LogProfile, draft: Draft, { name, d, min, now
   const picks: BoxRecord['picks'] = {}
   const entries: { id: string; sets: SetRow[]; target: object; noProg?: true }[] = []
   const parts: BoxResult[] = day.parts.map((part, p) => {
-    const lines = linesOf(S, part, p, draft, mem).flat()
+    const blocks = linesOf(S, part, p, draft, mem)
+    const lines = blocks.flat()
     for (const l of lines) {
       const e = draft.edits[l.key]
       if (e && (e.opt != null || e.id)) picks[lineKey(l.move)] = { ...(l.move.opts.length > 1 ? { o: l.opt.name.toLowerCase() } : {}), ...(e.id && e.id === l.id ? { id: e.id } : {}) }
@@ -202,11 +212,11 @@ export function buildBoxWorkout(S: LogProfile, draft: Draft, { name, d, min, now
       const had = mine.get(l.id + mode)
       if (had) { had.sets.push(...l.rows); continue }
       // Only strength work moves the next session's targets; a WOD is done tired and light.
-      const entry = { id: l.id, sets: [...l.rows], target: withMeaning(S, { id: l.id, mode }, l.id) as object, ...(part.kind === 'strength' ? {} : { noProg: true as const }) }
+      const entry = { id: l.id, sets: [...l.rows], target: { ...withMeaning(S, { id: l.id, mode }, l.id), ...(noKilos(l) ? { bodyweight: true } : {}) }, ...(part.kind === 'strength' ? {} : { noProg: true as const }) }
       mine.set(l.id + mode, entry)
       entries.push(entry)
     }
-    return { kind: part.kind, title: part.title, clock: part.clock, blocks: part.blocks.map(b => b.label), res: draft.res[p] || {} }
+    return { kind: part.kind, title: part.title, clock: part.clock, blocks: part.blocks.map(b => b.label), res: draft.res[p] || {}, lines: blocks.flatMap((block, b) => block.map(l => ({ b, opt: l.opt, id: l.id, ...(l.off ? { off: true as const } : {}) }))) }
   })
   const today = todayISO()
   const past = d < today

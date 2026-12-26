@@ -14,9 +14,10 @@ import { viewEntry, exUnitOf } from './ex-unit.js'
  * is shown in (lib/speed.js; km/h when absent). Blocks are separated by a blank line: the heading,
  * then each exercise (a superset's under one "Superset" line, its members together), then the
  * session note. Every weight is written with its unit, "60 kg × 8". `state`, when given, is the
- * profile: an exercise in a weight unit of its own (#657) is then written in that one.
+ * profile: an exercise in a weight unit of its own (#657) is then written in that one. `heads` is
+ * what to write before an entry, by its index: the parts of a box's session (boxHeads).
  */
-export function workoutText(w, { unit, nameOf, speedUnit, warmups = false, state = null }) {
+export function workoutText(w, { unit, nameOf, speedUnit, warmups = false, state = null, heads = {} }) {
   const facts = [
     ...durPart((w.end || 0) - (w.start || 0)),
     // `warmups`: the profile counts warm-ups in volume (#719); the set list below stays work sets.
@@ -43,6 +44,7 @@ export function workoutText(w, { unit, nameOf, speedUnit, warmups = false, state
   // superset is only ever paired inside one routine's section, in the order the sheet lists them.
   const entries = w.entries || []
   for (const group of sessionSections(entries).flatMap(section => section.units)) {
+    if (heads[group[0]]) blocks.push(heads[group[0]])
     const members = group.map(i => lines(entries[i])).filter(Boolean)
     if (!members.length) continue
     blocks.push([...(members.length > 1 ? [t('Superset')] : []), ...members.flat()].join('\n'))

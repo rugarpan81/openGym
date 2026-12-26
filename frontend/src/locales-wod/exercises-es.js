@@ -1,7 +1,25 @@
 // The Spanish the catalogue does not have yet for the exercises openGym WOD programs with
-// (lib/wod/moves.ts): `d` what it is, `s` how it is done. lib/i18n.js lays them under openGym's own
+// (lib/wod/moves.ts) and for our own (lib/wod/own.ts): `d` what it is, `s` how it is done, `n` its name. lib/i18n.js lays them under openGym's own
 // packs, so the day the catalogue has one, that one shows. The steps follow the catalogue's English.
 export default {
+  // Our own
+  'wod-chest-to-bar': {
+    n: 'dominada pecho a la barra',
+    d: 'Una dominada que sigue hasta que el pecho toca la barra. Aquí, con kipping: el balanceo que te ayuda a subir.',
+    s: ['Cuélgate de la barra con los brazos estirados y las manos algo más abiertas que los hombros.', 'Balancéate de cuerpo arqueado a cuerpo recogido, con las piernas juntas.', 'Empuja la barra hacia abajo y lanza la cadera hacia arriba.', 'Lleva los codos abajo y atrás hasta que el pecho toque la barra.', 'Empújate para separarte de la barra y baja enlazando con el siguiente balanceo.'],
+  },
+  'wod-burpee-over-bar': {
+    n: 'burpee por encima de la barra',
+    d: 'Un burpee al lado de una barra cargada que termina saltándola. Sube las pulsaciones con todo el cuerpo.',
+    s: ['Ponte de pie al lado de la barra.', 'Apoya las manos en el suelo y lleva los pies atrás.', 'Baja hasta tocar el suelo con el pecho y los muslos.', 'Empuja el suelo y trae los pies debajo del cuerpo.', 'Salta la barra con los dos pies y empieza otra vez al otro lado.'],
+  },
+  'wod-plate-g2oh': {
+    n: 'disco del suelo a por encima de la cabeza',
+    d: 'Llevas un disco del suelo a por encima de la cabeza de una vez. Trabaja piernas, cadera y hombros, y sube las pulsaciones.',
+    s: ['De pie, con el disco de canto entre los pies, agárralo por los lados.', 'Dobla la cadera y las rodillas con la espalda recta.', 'Levántate con fuerza y lleva el disco pegado al cuerpo.', 'Dale la vuelta delante del pecho.', 'Empújalo por encima de la cabeza hasta estirar los brazos y bájalo por el mismo camino.'],
+  },
+  5287: { d: 'Llevas la barra del suelo a los hombros en un solo gesto y la recibes en una sentadilla frontal. Trabaja la fuerza explosiva de todo el cuerpo.' },
+  1520: { d: 'Un clean que empieza de pie, con la barra en los muslos. Trabaja el golpe de cadera y la recepción en sentadilla.' },
   // Cardio
   '0685': { d: 'Correr para subir pulsaciones. Lleva un ritmo que puedas mantener.' },
   1161: {

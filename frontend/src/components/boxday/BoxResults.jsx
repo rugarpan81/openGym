@@ -3,6 +3,7 @@
 import { t, tn } from '../../lib/i18n.js'
 import { fmtNum } from '../../lib/format.ts'
 import { fmtClock } from '../../lib/circuit-copy.js'
+import { heightText, shownParts } from '../../lib/boxday/detail.ts'
 import Icon from '../Icon.jsx'
 import './boxday.css'
 
@@ -27,6 +28,7 @@ export function clockText(c, turns = 1) {
 /** What a line asks for: "20", "8-12", "700 m", "Max". `which`: the first or the second figure. */
 export function doseText(o, which = 0) {
   if (o.max) return t('Max')
+  if (o.seq) return o.seq.join('-')
   if (o.range) return o.range.join('-')
   if (!o.n) return ''
   const n = fmtNum(o.n[which])
@@ -48,18 +50,33 @@ export function resultText(p) {
   return c.mode === 'amrap' ? scores : r.rounds != null && r.rounds !== c.rounds ? tn('{0} round', '{0} rounds', r.rounds) : ''
 }
 
-export default function BoxResults({ w }) {
+/** A block as the board has it: "50 D.U. + Max T2B", "12 High Box Jump Over (75 cm)". */
+const boardText = (lines, which) => lines.map(l => [doseText(l.opt, which), l.opt.name, l.opt.h ? `(${heightText(l.opt, which)})` : ''].filter(Boolean).join(' ')).join(' + ')
+
+const headOf = p => [partName(p.kind), p.title, clockText(p.clock, Math.max(1, p.blocks?.length || 1))].filter(Boolean).join(' · ')
+const linesOfBoard = (p, which) => p.blocks.map((label, k) => { const ls = p.lines.filter(l => l.b === k); return ls.length ? { label, text: boardText(ls, which) } : null }).filter(Boolean)
+const blankText = p => (p.blank.length ? t('Reps not noted: {0}', p.blank.join(', ')) : '')
+
+/** For "Copy as text": what goes before the first exercise of each part, by its place in the workout. */
+export const boxHeads = w => Object.fromEntries((shownParts(w) || []).filter(p => p.items.length).map(p => [p.items[0],
+  [headOf(p), resultText(p), ...linesOfBoard(p, w.box.which).map(x => (x.label ? x.label + ') ' : '') + x.text), blankText(p), p.res?.note].filter(Boolean).join('\n')]))
+
+/** `rows(items)` draws the workout's exercises: each part has its own under it. Without parts, all of them. */
+export default function BoxResults({ w, rows, all }) {
   const b = w?.box
-  if (!b || typeof b !== 'object') return null
-  const shown = (Array.isArray(b.parts) ? b.parts : []).filter(p => p && (p.kind !== 'warm' && p.kind !== 'cool'))
-  return <div className="bday-res" data-box-results>
+  if (!b || typeof b !== 'object') return all
+  const shown = shownParts(w)
+  if (!shown) return all
+  return <div className="bday-hist" data-box-results>
     {shown.map((p, i) => {
       const line = resultText(p)
-      return <div key={i} className="bday-res-i">
-        <div className="bday-res-h"><Icon name="stopwatch" /><span>{[partName(p.kind), p.title, clockText(p.clock, Math.max(1, p.blocks?.length || 1))].filter(Boolean).join(' · ')}</span></div>
+      return <section key={i} data-box-part={p.kind}><div className="bday-res">
+        <div className="bday-res-h"><Icon name="stopwatch" /><span>{headOf(p)}</span></div>
         {line && <div className="bday-res-v">{line}</div>}
+        {linesOfBoard(p, b.which).map((x, k) => <div key={k} className="bday-res-b">{x.label && <b>{x.label}</b>}<span>{x.text}</span></div>)}
+        {p.blank.length > 0 && <div className="bday-res-n">{blankText(p)}</div>}
         {p.res?.note && <div className="small dim">{p.res.note}</div>}
-      </div>
+      </div>{rows(p.items)}</section>
     })}
     {b.text && <details className="bday-text"><summary>{t('What the box posted')}<Icon name="chevronDown" /></summary><pre>{b.text}</pre></details>}
   </div>

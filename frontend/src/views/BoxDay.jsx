@@ -17,6 +17,7 @@ import Icon from '../components/Icon.jsx'
 import DateField from '../components/DateField.jsx'
 import { Button, NumberField, Row, Section, Segmented, Stepper, TextArea, TextField } from '../components/ui.jsx'
 import { Head } from '../components/wod/parts.jsx'
+import { heightText, isLoaded, missingIn } from '../lib/boxday/detail.ts'
 import { clockText, doseText, partName } from '../components/boxday/BoxResults.jsx'
 import '../components/wod/wod.css'
 import '../components/boxday/boxday.css'
@@ -42,11 +43,11 @@ function Line({ l, part, unit, which, edit }) {
     ],
   })
   const say = !l.id ? t('Saved in the text only. Tap to pick an exercise.')
-    : [l.near ? t('Closest: {0}', exName(l.id)) : exName(l.id), kg, !l.counts && useful(part.kind) ? t('in the text only') : ''].filter(Boolean).join(' · ')
+    : [l.near ? t('Closest: {0}', exName(l.id)) : exName(l.id), heightText(opt, which), kg, !l.counts && useful(part.kind) ? t('in the text only') : ''].filter(Boolean).join(' · ')
   // Done between two: only they know how many were theirs.
   const shared = move.notes.some(n => /share|compart|parej|partner/i.test(n))
   // A complex shares its first weight, so it is asked once.
-  const askKg = useful(part.kind) && !l.off && l.counts && opt.unit !== 'sec' && !move.plus && (strength || opt.w)
+  const askKg = useful(part.kind) && !l.off && l.counts && opt.unit !== 'sec' && !move.plus && (strength || opt.w || isLoaded(l.id))
   const askReps = useful(part.kind) && !l.off && l.counts && (opt.max || opt.range || strength || shared || typed.reps != null)
   const dose = doseText(opt, which)
   return <div className={'bday-line' + (l.off ? ' off' : '')} data-box-line={l.id || 'none'}>
@@ -129,7 +130,7 @@ export default function BoxDay() {
   const setRes = (p, x) => setDraft(d => ({ ...d, res: { ...d.res, [p]: { ...d.res[p], ...x } } }))
   const editor = key => Object.assign(x => setDraft(d => ({ ...d, edits: { ...d.edits, [key]: { ...d.edits[key], ...x } } })), { of: k => draft.edits[k] || {} })
   // "60/40", "700/600 m": one of the pairs of today, to ask which side is theirs.
-  const two = day.parts.flatMap(p => p.blocks.flatMap(b => b.moves.flatMap(m => m.opts.flatMap(o => [o.w, o.n])))).find(x => x && x[0] !== x[1])
+  const two = day.parts.flatMap(p => p.blocks.flatMap(b => b.moves.flatMap(m => m.opts.flatMap(o => [o.w, o.h, o.n])))).find(x => x && x[0] !== x[1])
 
   const drop = () => confirmSheet({ title: t('Delete this note?'), message: t('What you pasted and noted here goes. Your history stays as it is.'), confirmText: t('Delete'), danger: true, onConfirm: () => { setDraft(emptyDraft(draft.which)); setWriting(true) } })
   // What was copied in the box's app, pasted and read in one tap. Another session: nothing noted on
@@ -146,6 +147,13 @@ export default function BoxDay() {
     if (st.active) { toast(t('Finish the current workout first.')); return }
     if (date > today) { toast(t('Pick a day up to today')); return }
     if (!(min >= 1) || min > MAX_DURATION_MIN) { toast(t('Enter how long it took (at least 1 minute).')); return }
+    // Nothing is lost without a word: what is still blank is said before it is saved.
+    const gaps = missingIn(day.parts, day.parts.map((part, p) => linesOf(st, part, p, draft, mem)), draft.res)
+    const say = [gaps.reps.length && t('Reps: {0}', gaps.reps.join(', ')), gaps.kg.length && t('Weight: {0}', gaps.kg.join(', ')), gaps.result.length && t('Result: {0}', gaps.result.map(p => partName(day.parts[p].kind)).join(', '))].filter(Boolean)
+    if (say.length) confirmSheet({ title: t('Some of it is blank'), message: say.join('. ') + '. ' + t('Without it, your history will not have it. The text is kept.'), confirmText: t('Save as it is'), onConfirm: () => file(st) })
+    else file(st)
+  }
+  const file = st => {
     const now = Date.now()
     const built = buildBoxWorkout(st, draft, { name: nameOf(day) || t('Box WOD'), d: date, min, now })
     if (findDuplicate({ ...st, workouts: (st.workouts || []).filter(w => w?.id === built.workout.id) }, built.workout)) { toast(t('That workout is already in your history.')); return }
