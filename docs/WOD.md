@@ -81,8 +81,16 @@ resultado. Todo con reglas y sin conexión.
 - Los WOD llevan `noProg`, y uno hecho ligero no baja un 1RM escrito a mano (`load.ts`, `refKg`). La
   fuerza sí cuenta.
 - La cifra junto a un cajón es su altura (`Opt.h`), nunca kilos.
+- «*Advanced: HSPU» debajo es otra opción de la línea que acaba en los mismos asteriscos (`starred`). Si solo
+  cambia el peso, o hay dos líneas marcadas, se queda en nota.
+- Con «21-15-9» en unas líneas sí y en otras no, `Part.mixed` avisa y no se inventan rondas.
 - `detail.ts` reparte el entreno guardado por partes (historial y "Copiar como texto") y dice qué falta
   antes de guardar. Los guardados antes de la 1.4.7009 no llevan `lines`: se vuelve a leer su texto.
+- **Reloj de los AMRAP** (`clock.ts`, `components/boxday/BoxDayClock.jsx`): preparación, A, descanso, B. Es el modo
+  de intervalos de `circuit.js` con cada bloque como estación. Vive en la nota (`draft.run`), nunca en el
+  historial, y las rondas van directas a `res.scores`. No sale si los bloques duran distinto (`Block.cap`),
+  en EMOM ni en For Time. Los pitidos suenan con la página del box abierta; fuera de ella, solo los avisos
+  del teléfono.
 - "Pegar y leer" (`paste.ts`) usa en Android un complemento propio, `PasteTextPlugin.java`: la vista web
   no deja leer el portapapeles.
 - La nota sin guardar vive solo en el dispositivo (`gym_box_draft`).

@@ -42,8 +42,8 @@ export interface Opt {
   h?: [number, number]
 }
 export interface Move { raw: string; opts: Opt[]; notes: string[]; /** Joined to the one before: a complex. */ plus?: boolean; /** Before or after the rounds, not in each: "Cash in". */ once?: boolean }
-export interface Block { label: string; /** Turns it lasts: "3´ - 4´ - 5´) 600 m Run". */ span?: number; moves: Move[]; notes: string[]; /** A turn of the clock to rest in: "3´) Rest". */ rest?: boolean }
-export interface Part { kind: PartKind; title: string; clock: Clock; blocks: Block[]; notes: string[]; unread: string[] }
+export interface Block { label: string; /** Its own length when it is not the others': "AMRAP B 8´". */ cap?: number; /** Turns it lasts: "3´ - 4´ - 5´) 600 m Run". */ span?: number; moves: Move[]; notes: string[]; /** A turn of the clock to rest in: "3´) Rest". */ rest?: boolean }
+export interface Part { kind: PartKind; title: string; clock: Clock; blocks: Block[]; notes: string[]; unread: string[]; /** "21-15-9" on some lines only, and no rounds in the text: whoever did it has to look. */ mixed?: true }
 export interface BoxText { title: string; parts: Part[] }
 
 export const TEXT_MAX = 6000
@@ -115,16 +115,20 @@ const isClock = (f: Found): boolean => !!(f.amrap || f.every || f.on || f.cap ||
 /** Turns of the clock in one go through the blocks. */
 const turnsOf = (p: Part): number => Math.max(1, p.blocks.reduce((n, b) => n + (b.span || 1), 0))
 
+/** Rounds the lines give by themselves: 3 when all are "21-15-9 …", 0 when none is, -1 when they do not agree. */
+const seqRounds = (p: Part): number => {
+  const n = p.blocks.flatMap(b => b.moves).filter(m => !m.once).map(m => m.opts[0]!.seq?.length || 0)
+  return n.every(x => x === n[0]) ? n[0] || 0 : -1
+}
+
 /** The clock of a part from what its lines said, once its blocks are known. */
 function clockOf(f: Found, p: Part): Clock {
   const turns = turnsOf(p)
   const cap = f.cap || 0
+  // "AMRAP A", "AMRAP B": each its own, taken in turn, under "2 rounds, 4 on, 2 off" or with its own time
+  if (f.ladder === 2 && !f.sets) return { mode: 'amrap', cap: f.on || f.amrap || 0, sets: f.rounds || 1, rest: f.off || f.rest || 0 }
   if (f.amrap) return { mode: 'amrap', cap: f.amrap, sets: Math.max(1, Math.round((f.sets || 1) / (f.sets && f.sets >= turns ? turns : 1))), rest: f.rest || 0 }
-  if (f.on) {
-    // "2 rounds, 4 on, 2 off" of AMRAP A, B and C: each its own AMRAP, taken in turn.
-    if (f.ladder === 2) return { mode: 'amrap', cap: f.on, sets: f.rounds || 1, rest: f.off || 0 }
-    return { mode: 'onoff', on: f.on, off: f.off || 0, rounds: f.rounds || 1, cap }
-  }
+  if (f.on) return { mode: 'onoff', on: f.on, off: f.off || 0, rounds: f.rounds || 1, cap }
   if (f.every) {
     const all = f.total || (!f.rounds ? cap : 0)
     // "5-5-3-3-1-1" every 1:30 is six turns
@@ -140,7 +144,7 @@ function clockOf(f: Found, p: Part): Clock {
     if (f.scheme) return { mode: 'sets', rounds: f.scheme.length, rest: f.rest || 0, cap }
     return f.rounds ? { mode: 'sets', rounds: f.rounds, rest: f.rest || 0, cap } : f.fortime ? { mode: 'fortime', rounds: 1, cap } : cap ? { mode: 'sets', rounds: 1, rest: f.rest || 0, cap } : { mode: 'list' }
   }
-  if (f.fortime || f.rounds || f.cap) return { mode: 'fortime', rounds: f.rounds || 1, cap }
+  if (f.fortime || f.rounds || f.cap) return { mode: 'fortime', rounds: f.rounds || Math.max(1, seqRounds(p)), cap }
   return { mode: 'list' }
 }
 
@@ -280,6 +284,19 @@ const HEADS: [PartKind, RegExp][] = [
 
 /** What a coach adds for some: another version, the weights in words. */
 const ASIDE = /^(?:advanced|avanzad[oa]s?|adaptation|adaptaci[oó]n|adaptad[oa]s?|scaled|rx\+?|weights?|reference|obj[ec]+tiv[eo]s?|target(?: time)?|options?|opci[oó]n|sc(?=\s*:)|hh|mm|hm)\b(?!.*\b(?:emom|amrap|every)\b)/i
+/** "*Advanced: HSPU" under the list: another way to do the line that ends in the same asterisks. Only when
+ *  it is one line, whole, and what is said is a movement: a weight or a doubt stays a note. */
+function starred(line: string, part: Part): boolean {
+  const m = /^(\*+)\s*((?:advanced|avanzad[oa]s?|intermediate|intermedi[oa]s?|adaptation|adaptaci[oó]n|scaled|novel)\b\s*:?\s*(.+))$/i.exec(line)
+  if (!m) return false
+  const moves = part.blocks.flatMap(b => b.moves), marked = moves.filter(x => /\*+$/.exec(x.raw)?.[0] === m[1])
+  const move = marked[0]
+  const said = readMoves(m[3]!)
+  if (!move || marked.length > 1 || move.plus || moves[moves.indexOf(move) + 1]?.plus || said.length !== 1 || !said[0]!.opts.every(o => matchName(o.name).id)) return false
+  for (const o of said[0]!.opts) move.opts.push(hasDose(o) ? o : { ...o, ...dose(move.opts[0]!) })
+  move.notes.push(tidy(m[2]!))
+  return true
+}
 const LEAD = /^(remaining time\s*:?\s*amrap(?=\W*$)|then|luego|directly into|buy[\s-]?in|cash[\s-]?(?:in|out))\b\s*[:;,]?\s*/i
 
 export function readBoxText(text: string): BoxText {
@@ -310,6 +327,7 @@ export function readBoxText(text: string): BoxText {
       p.blocks = turns
     }
     p.clock = clockOf(found, p)
+    if (p.kind === 'wod' && !found.rounds && !found.scheme && !found.ladder && (p.clock.mode === 'fortime' || p.clock.mode === 'list') && seqRounds(p) < 0) p.mixed = true
     if (p.blocks.length || p.notes.length || p.unread.length || p.title) day.parts.push(p)
     p = null
   }
@@ -340,11 +358,12 @@ export function readBoxText(text: string): BoxText {
     if (!p) {
       // The box's name, a date: what comes before the first part. A board with no parts is a WOD.
       const f = clockIn(line)
-      if (!isClock(f) && !/^\s*(?:\d|max)/i.test(line)) { if (!/^ej(emplo)?\.?\s*\d+$/i.test(line)) day.title = [day.title, tidy(line)].filter(Boolean).join(' · ').slice(0, 80); continue }
+      if (!isClock(f) && !/^\s*(?:\d|max|amrap\b)/i.test(line)) { if (!/^ej(emplo)?\.?\s*\d+$/i.test(line)) day.title = [day.title, tidy(line)].filter(Boolean).join(' · ').slice(0, 80); continue }
       open('wod')
     }
     const part = p as unknown as Part
     let block = part.blocks.at(-1)!
+    if (starred(line, part)) continue
     if (/^\*/.test(line) || ASIDE.test(line)) { part.notes.push(tidy(line)); continue }
     // "0 - 8´ Max cal row", "7:00 to 14:00": a running clock, a block for each stretch of it
     const span = /^\(?\s*(\d+(?::\d{2}|′)?)\s*(?:-|to|a|hasta)\s*(\d+(?::\d{2}|′))\s*:?\s*(.*?)\)?$/i.exec(line)
@@ -361,7 +380,7 @@ export function readBoxText(text: string): BoxText {
     const lone = WEIGHT.exec(line), prev = block.moves.at(-1)
     if (lone && prev && !line.slice(0, lone.index).trim() && !/[a-zñ]/i.test(line.slice(lone.index + lone[0].length).replace(/\bcm\b/i, '')) && !/\d\s*\/\s*\d/.test(line.slice(lone.index + lone[0].length))) {
       const at = readOpt('x ' + lone[0])
-      if (at.w) { prev.opts.forEach(o => { o.w ??= at.w! }); continue }
+      if (at.w) { prev.opts.forEach(o => { if (!/kg|lb/i.test(lone[0]) && isHeight(o.name, at.w!)) o.h ??= at.w!; else o.w ??= at.w! }); continue }
     }
     // "10 left", under the one to the right
     const bare = line.replace(/^\d{1,2}\s*′?\s*\)\s*/, ''), last = part.blocks.findLast(b => b.moves.length)?.moves.at(-1)
@@ -395,11 +414,14 @@ export function readBoxText(text: string): BoxText {
     const turn = /^(?:amrap|bloque|block|part|parte)\s+([A-H])\b\s*[:).-]?\s*(.*)$/i.exec(line) || /^([A-H])\s*(?:[).:]|\s-)\s*(.*)$/.exec(line) || /^([a-h])\s*\)\s*(.*)$/.exec(line)
     if (turn) {
       once = ''
-      if (/^amrap/i.test(line)) found.ladder = 2
+      const amrap = /^amrap/i.test(line)
+      if (amrap) found.ladder = 2
       if (block.moves.length || block.label || block.rest) part.blocks.push(block = { label: '', moves: [], notes: [] })
       block.label = turn[1]!.toUpperCase()
       line = turn[2]!
       if (!line) continue
+      // "AMRAP A 5´": its time, which is a clock and no movement
+      if (amrap && T('^\\(?\\s*(?:TIME|\\d+)\\s*\\)?$').test(line)) line = 'AMRAP ' + line.replace(/[()]/g, '')
     }
     // "1´) Burpees" in an EMOM, "3. BMU" in a ladder, "1. Burpees" in a list
     const at = /^(\d{1,2}|odd|even|impar|par)\s*[′ª]?((?:\s*(?:-|y|,|and|&)\s*\d{1,2}\s*[′ª]?)*)\s*(?:\)|\.(?!\d))\s*(.+)$/i.exec(line)
@@ -431,7 +453,7 @@ export function readBoxText(text: string): BoxText {
     if (isClock(f) && !/[a-zñ]{3}/i.test(titleOf(f.left).replace(BITS, '').replace(FILL, ''))) {
       // "A) AMRAP 5´" under "5´ on, 1´ off": what each turn is, not another clock.
       if (turn && f.amrap && found.on) { found.ladder = 2; continue }
-      if (turn && f.amrap && found.amrap && found.amrap !== f.amrap) { block.notes.push(tidy(line)); continue }
+      if (turn && f.amrap && found.amrap && found.amrap !== f.amrap) { block.cap = f.amrap; block.notes.push(tidy(line)); continue }
       once = ''
       const clocks = !!(f.amrap || f.every || f.on)
       if (clocks && !turn && !at && block.moves.length && !block.label) {

@@ -16,6 +16,7 @@ import { todayISO } from '../format.ts'
 import { matchName } from './names.ts'
 import { lineKey, readBoxText } from './read.ts'
 import type { BoxText, Clock, Move, Opt, Part, PartKind } from './read.ts'
+import type { Run } from './clock.ts'
 import type { BuiltWorkout, LogProfile } from '../log-workout.ts'
 import type { SetRow, Workout } from '../../types/model.ts'
 
@@ -32,7 +33,7 @@ export interface Result {
   rounds?: number | null
   note?: string
 }
-export interface Draft { text: string; which: 0 | 1; edits: Record<string, Edit>; res: Record<number, Result>; d?: string; min?: number }
+export interface Draft { text: string; which: 0 | 1; edits: Record<string, Edit>; res: Record<number, Result>; d?: string; min?: number; /** The clock that is running, and of which part. It never goes to the history. */ run?: { p: number; run: Run } }
 export const emptyDraft = (which: 0 | 1 = 0): Draft => ({ text: '', which, edits: {}, res: {} })
 
 /** A line of the board as it was done: its block, the option taken and the exercise behind it. */
@@ -174,7 +175,8 @@ function fill(part: Part, blocks: Line[][], res: Result): void {
     // A time or a yes says it was finished. Nothing said, nothing logged.
     const finished = res.done !== false && (res.done === true || !!res.sec)
     blocks.forEach((block, b) => { if (finished) scored(block, { rounds: all }, all); else scored(block, res.scores?.[b], all) })
-    for (const l of blocks.flat()) if (l.opt.max && l.typed) { l.rows = []; each(l, 1) }
+    // On a board that does not say the rounds, a "21-15-9" still says all of its own.
+    for (const l of blocks.flat()) if ((l.opt.max && l.typed) || (part.mixed && finished && l.opt.seq)) { l.rows = []; each(l, 1) }
   } else blocks.forEach(block => block.forEach(l => each(l, roundsOf(c))))
   // Not done, or nothing the history can hold. Fifty sets is what an exercise takes there.
   for (const l of blocks.flat()) {

@@ -16,7 +16,7 @@ export function clockText(c, turns = 1) {
   const rest = c.rest ? t('{0} rest', fmtClock(c.rest)) : ''
   const rounds = n => (n > 1 ? tn('{0} round', '{0} rounds', n) : '')
   const say = {
-    amrap: () => [(c.sets * turns > 1 ? c.sets * turns + ' × ' : '') + 'AMRAP ' + fmtClock(c.cap), rest],
+    amrap: () => [(c.sets * turns > 1 ? c.sets * turns + ' × ' : '') + 'AMRAP' + (c.cap ? ' ' + fmtClock(c.cap) : ''), rest],
     fortime: () => [t('For time'), c.ladder ? t('1, then 2-1, up to {0}', c.ladder) : c.scheme ? c.scheme.join('-') : rounds(c.rounds), cap],
     every: () => [t('Every {0}', fmtClock(c.every)), rounds(c.rounds), cap],
     onoff: () => [t('{0} work, {1} rest', fmtClock(c.on), fmtClock(c.off)), rounds(c.rounds), cap],

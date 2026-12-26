@@ -19,6 +19,8 @@ import { Button, NumberField, Row, Section, Segmented, Stepper, TextArea, TextFi
 import { Head } from '../components/wod/parts.jsx'
 import { heightText, isLoaded, missingIn } from '../lib/boxday/detail.ts'
 import { clockText, doseText, partName } from '../components/boxday/BoxResults.jsx'
+import BoxDayClock, { useBoxRun } from '../components/boxday/BoxDayClock.jsx'
+import { clockFits } from '../lib/boxday/clock.ts'
 import '../components/wod/wod.css'
 import '../components/boxday/boxday.css'
 
@@ -120,6 +122,7 @@ export default function BoxDay() {
   const [draft, setDraft] = useState(() => loadDraft() || emptyDraft(recall(useStore.getState().S).which))
   const [writing, setWriting] = useState(() => !draft.text.trim())
   useEffect(() => { keepDraft(draft) }, [draft])
+  const clock = useBoxRun(draft, setDraft)
   const day = useMemo(() => readBoxText(draft.text), [draft.text])
   const mem = useMemo(() => recall(S), [S])
   const today = todayISO()
@@ -128,16 +131,19 @@ export default function BoxDay() {
   const unit = S.unit === 'lb' ? 'lb' : 'kg'
   const put = p => setDraft(d => ({ ...d, ...p }))
   const setRes = (p, x) => setDraft(d => ({ ...d, res: { ...d.res, [p]: { ...d.res[p], ...x } } }))
+  const setScore = p => (i, x) => setDraft(d => { const old = d.res[p]?.scores || []; return { ...d, res: { ...d.res, [p]: { ...d.res[p], scores: Array.from({ length: Math.max(i + 1, old.length) }, (_, k) => (k === i ? { ...old[k], ...x } : old[k] || {})) } } } })
+  const startClock = p => { if (useStore.getState().S.active) toast(t('Finish the current workout first.')); else clock.start(p, day.parts[p]) }
   const editor = key => Object.assign(x => setDraft(d => ({ ...d, edits: { ...d.edits, [key]: { ...d.edits[key], ...x } } })), { of: k => draft.edits[k] || {} })
   // "60/40", "700/600 m": one of the pairs of today, to ask which side is theirs.
   const two = day.parts.flatMap(p => p.blocks.flatMap(b => b.moves.flatMap(m => m.opts.flatMap(o => [o.w, o.h, o.n])))).find(x => x && x[0] !== x[1])
 
-  const drop = () => confirmSheet({ title: t('Delete this note?'), message: t('What you pasted and noted here goes. Your history stays as it is.'), confirmText: t('Delete'), danger: true, onConfirm: () => { setDraft(emptyDraft(draft.which)); setWriting(true) } })
+  const drop = () => confirmSheet({ title: t('Delete this note?'), message: t('What you pasted and noted here goes. Your history stays as it is.'), confirmText: t('Delete'), danger: true, onConfirm: () => { clock.clear(); setDraft(emptyDraft(draft.which)); setWriting(true) } })
   // What was copied in the box's app, pasted and read in one tap. Another session: nothing noted on
   // the one before stays on it.
   const paste = async () => {
     const text = await clipboardText()
     if (!text.trim()) { toast(t('Nothing to paste. Hold your finger on the box and choose Paste.')); return }
+    if (text !== draft.text) clock.clear()
     setDraft(d => (d.text === text ? d : { ...emptyDraft(d.which), text }))
     setWriting(false)
     window.scrollTo(0, 0)
@@ -158,6 +164,7 @@ export default function BoxDay() {
     const built = buildBoxWorkout(st, draft, { name: nameOf(day) || t('Box WOD'), d: date, min, now })
     if (findDuplicate({ ...st, workouts: (st.workouts || []).filter(w => w?.id === built.workout.id) }, built.workout)) { toast(t('That workout is already in your history.')); return }
     update(s => { appendLoggedWorkout(s, built, { now, allowDuplicate: true }) })
+    clock.clear()
     keepDraft(null)
     toast(t('Workout saved'))
     nav('/history')
@@ -168,7 +175,7 @@ export default function BoxDay() {
     <p className="wod-note"><Icon name="clipboard" /><span>{t('Copy the session from your box’s app and paste it here as it is. The app reads it and you put right what it got wrong.')}</span></p>
     <div className="wod-acts" style={{ margin: '0 0 12px' }}><Button variant={draft.text.trim() ? 'tinted' : 'primary'} icon="clipboard" onClick={paste}>{t('Paste and read')}</Button></div>
     <TextArea className="bday-area" value={draft.text} maxLength={TEXT_MAX} aria-label={t('The text of the session')} spellCheck={false} autoCorrect="off"
-      placeholder={'Strength: 5 sets\n5 Front Squat\n\nWOD: AMRAP 12\n10 Wall Ball (9/6)\n10 Burpees'} onChange={e => put({ text: e.target.value })} />
+      placeholder={'Strength: 5 sets\n5 Front Squat\n\nWOD: AMRAP 12\n10 Wall Ball (9/6)\n10 Burpees'} onChange={e => { clock.clear(); put({ text: e.target.value }) }} />
     <div className="wod-acts"><Button variant={draft.text.trim() ? 'primary' : 'tinted'} disabled={!draft.text.trim()} onClick={() => { setWriting(false); window.scrollTo(0, 0) }}>{t('Read it')}</Button></div>
   </div>
 
@@ -182,6 +189,8 @@ export default function BoxDay() {
       const lines = linesOf(S, part, p, draft, mem)
       return <Section key={p} title={[partName(part.kind), part.title].filter(Boolean).join(' · ')}>
         <span className="bday-sub">{clockText(part.clock, Math.max(1, part.blocks.length)) || t('No clock in the text')}</span>
+        {clockFits(part) && (!clock.kept || clock.kept.p === p) && <div className="wod-pad"><Button variant="tinted" icon="stopwatch" onClick={() => (clock.kept ? clock.setOpen(true) : startClock(p))}>{clock.kept ? t('Back to the clock') : t('Start the clock')}</Button></div>}
+        {clock.kept?.p === p && <BoxDayClock clock={clock} part={part} lines={lines} scores={draft.res[p]?.scores} setScore={setScore(p)} scored={useful(part.kind)} which={draft.which} unit={unit} />}
         {lines.map((block, b) => <div key={b}>
           {part.blocks[b].label && <div className="bday-turn">{part.blocks[b].label}</div>}
           {part.blocks[b].notes.map((n, i) => <span key={i} className="bday-sub">{n}</span>)}
@@ -189,6 +198,7 @@ export default function BoxDay() {
           {block.map(l => <Line key={l.key} l={l} part={part} unit={unit} which={draft.which} edit={editor(l.key)} />)}
         </div>)}
         {part.notes.map((n, i) => <p key={'n' + i} className="wod-hint" style={{ paddingTop: 8 }}>{n}</p>)}
+        {part.mixed && <div className="bday-ask"><p className="wod-note" style={{ margin: 0 }}><Icon name="warning" /><span>{t('This mixes lines like "21-15-9" with others that do not say how many rounds they are done. I counted those once. If they go in every round, write it in the text, for example "3 rounds".')}</span></p></div>}
         {part.unread.length > 0 && <div className="bday-ask"><p className="wod-note" style={{ margin: 0 }}><Icon name="warning" /><span>{t('I could not read this. It stays in the text: {0}', part.unread.join(' · '))}</span></p></div>}
         {useful(part.kind) && <Ask part={part} lines={lines} res={draft.res[p] || {}} set={x => setRes(p, x)} />}
       </Section>

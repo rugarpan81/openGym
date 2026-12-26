@@ -430,6 +430,8 @@ export default {
   'Read it': 'Leerlo',
   'Paste and read': 'Pegar y leer',
   'Reps not noted: {0}': 'Repeticiones sin anotar: {0}',
+  'This mixes lines like "21-15-9" with others that do not say how many rounds they are done. I counted those once. If they go in every round, write it in the text, for example "3 rounds".': 'Hay líneas tipo «21-15-9» y otras que no dicen cuántas rondas son. Esas las he contado una vez. Si van en cada ronda, escríbelo en el texto, por ejemplo «3 rounds».',
+  'Back to the clock': 'Volver al reloj',
   'Some of it is blank': 'Faltan datos',
   'Reps: {0}': 'Repeticiones: {0}',
   'Weight: {0}': 'Peso: {0}',

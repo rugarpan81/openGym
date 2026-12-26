@@ -178,6 +178,7 @@ const ROWS: Row[] = [
   [/good ?morning/, '0044', { db: '6424', kb: '4817' }],
   [/hip extension/, '2769'],
   // The rig and the rings
+  [/\bjump(ing)?\b.*(\bc2bs?\b|chest to bar|\bctb\b)|(\bc2bs?\b|chest to bar|\bctb\b).*\bjump/, '1198', { near: true }],
   [/\bc2bs?\b|chest to bar|\bctb\b/, 'wod-chest-to-bar'],
   [/t2b|toes? to bar|\bttb\b/, '3891'],
   [/toes? to (ring|kb|target)/, '3891', { near: true }],

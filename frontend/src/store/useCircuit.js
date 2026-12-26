@@ -82,17 +82,18 @@ function writeEvents(run, events) {
 }
 
 // Sound, buzz and voice for what just happened, only when it happened now and in front of you.
-function feedback(run, events, now) {
+// `words` and `name`: another clock's own (components/boxday/BoxDayClock.jsx).
+export function feedback(run, events, now, words = cueWords, name = nameOf) {
   if (!visible()) return
   const snd = sound()
   for (const e of events) {
     if (now - (e.at ?? e.to ?? now) > FRESH_MS) continue
     if (e.type === 'step') {
-      const nm = nameOf(run.stations[e.step.m]?.id)
-      if (e.step.k === 'work') { beep(snd, 1320, 0.32); vibrate([60, 40, 60]); say(cueWords.work(nm, e.step), { queue: false }) }
-      else if (e.step.k === 'rest') { beep(snd, 660, 0.25); vibrate(40); say(cueWords.rest(nm, e.step), { queue: false }) }
+      const nm = name(run.stations[e.step.m]?.id)
+      if (e.step.k === 'work') { beep(snd, 1320, 0.32); vibrate([60, 40, 60]); say(words.work(nm, e.step), { queue: false }) }
+      else if (e.step.k === 'rest') { beep(snd, 660, 0.25); vibrate(40); say(words.rest(nm, e.step), { queue: false }) }
     } else if (e.type === 'end') {
-      chime(snd, 'chime'); vibrate([120, 60, 120, 60, 200]); say(cueWords.end(), { queue: false })
+      chime(snd, 'chime'); vibrate([120, 60, 120, 60, 200]); say(words.end(), { queue: false })
     } else if (e.type === 'split') {
       vibrate(25)
     }
@@ -100,13 +101,24 @@ function feedback(run, events, now) {
 }
 
 // The boundaries ahead, for a phone that is about to sleep (the native alarm rings them).
-function bookLock(run) {
+export function bookLock(run, words = cueWords, name = nameOf) {
   if (!MOBILE || useStore.getState().tourSandbox) return
-  const plan = lockCues(run, cueWords, nameOf)
+  const plan = lockCues(run, words, name)
   if (!plan) { disarmRestAlert(); return }
   const st = S() || {}
   armRestAlert(plan.at, { title: plan.title, cues: plan.cues, countdown: false, totalSec: Math.max(1, Math.round((plan.at - Date.now()) / 1000)),
     accent: accentValue(st), sound: !!st.sound, vibrate: st.vibrate !== false, alarmBuzz: st.vibrate !== false && !!st.vibrateOnSilent, lightScreen: st.restLightScreen !== false })
+}
+
+// 3, 2, 1 before a fixed step ends: short beeps (and the numbers, with the voice on).
+export function countDown(run, now) {
+  const left = leftOf(run, now)
+  const end = stepEndsAt(run) ?? run.capEndsAt
+  if (end != null && left != null && left <= 3 && left >= 1 && visible() && lastBeep !== `${end}:${left}`) {
+    lastBeep = `${end}:${left}`
+    beep(sound(), 880, 0.12)
+    if (runStep(run)?.sec >= 10 || run.capEndsAt) say(String(left), { queue: false })
+  }
 }
 
 export const useCircuit = create((set, get) => ({
@@ -174,14 +186,7 @@ export const useCircuit = create((set, get) => ({
   tick(now = Date.now()) {
     const run = get().run
     if (!run || run.ended || run.paused != null) return
-    // 3, 2, 1 before a fixed step ends: short beeps (and the numbers, with the voice on).
-    const left = leftOf(run, now)
-    const end = stepEndsAt(run) ?? run.capEndsAt
-    if (end != null && left != null && left <= 3 && left >= 1 && visible() && lastBeep !== `${end}:${left}`) {
-      lastBeep = `${end}:${left}`
-      beep(sound(), 880, 0.12)
-      if (runStep(run)?.sec >= 10 || run.capEndsAt) say(String(left), { queue: false })
-    }
+    countDown(run, now)
     const r = tickRun(run, now)
     if (r.events.length) get().apply(r, now)
   },

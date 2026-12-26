@@ -4,13 +4,14 @@ import { EXIDX } from '../exercises.ts'
 import { matchName } from './names.ts'
 import { lineKey, readBoxText } from './read.ts'
 import type { Opt, Part } from './read.ts'
+import { hasMax, scoresIn } from './save.ts'
 import type { BoxLine, BoxRecord, BoxResult, Line, Result } from './save.ts'
 import type { Workout } from '../../types/model.ts'
 
 const useful = (p: { kind: string }): boolean => p.kind !== 'warm' && p.kind !== 'cool'
 
 /** Lifted with something that has kilos: without them the history would say "0 kg". */
-export const isLoaded = (id: string | null): boolean => !!id && /barbell|dumbbell|kettlebell|medicine ball|trap bar/.test(String(EXIDX[id]?.eq || ''))
+export const isLoaded = (id: string | null): boolean => !!id && /barbell|dumbbell|kettlebell|medicine ball|trap bar|weight plate/.test(String(EXIDX[id]?.eq || ''))
 
 /** A workout saved before the lines were kept has the text: it is read again. */
 function reread(box: BoxRecord): BoxResult[] {
@@ -56,7 +57,12 @@ export function missingIn(parts: Part[], lines: Line[][][], res: Record<number, 
     const max = all.filter(l => l.opt.max && !l.reps.length)
     out.reps.push(...max.map(l => l.opt.name))
     out.kg.push(...all.filter(l => l.rows.length && !l.kg.length && isLoaded(l.id)).map(l => l.opt.name))
-    if (all.length > max.length && !all.some(l => l.rows.length)) out.result.push(p)
+    // Every AMRAP has a score of its own, but for one with a "max", which is scored by those reps.
+    const blank = part.clock.mode === 'amrap'
+      ? Array.from({ length: scoresIn(part) }, (_, i) => [lines[p]![i % lines[p]!.length] || [], res[p]?.scores?.[i]] as const)
+        .some(([block, s]) => !hasMax(block) && block.some(l => !l.off && l.counts) && s?.rounds == null && s?.extra == null)
+      : all.length > max.length && !all.some(l => l.rows.length)
+    if (blank) out.result.push(p)
   })
   return out
 }
