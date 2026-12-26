@@ -36,7 +36,10 @@ it('runs A, the rest and B, and saves the rounds of each', () => {
   expect(screen().textContent).not.toContain('Burpees')
   tap('+1 round'); tap('+1 round'); tap('+1 round'); tap('Undo')
   expect(screen().textContent).toContain('2 rounds')
+  // Scrolled down in A, the rest starts at its top.
+  screen().scrollTop = 300
   at(490)
+  expect(screen().scrollTop).toBe(0)
   // In the rest: what comes next, and the score of the one just done.
   expect(screen().querySelector('.cp-word').textContent).toBe('Rest')
   expect(screen().textContent).toContain('Burpees')

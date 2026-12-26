@@ -22,6 +22,7 @@ import Icon from '../Icon.jsx'
 import { Button, Stepper } from '../ui.jsx'
 import { clockText, doseText } from './BoxResults.jsx'
 import '../wod/box.css'
+import './boxday.css'
 
 const nameAt = (label, r) => label || t('Round {0}', r + 1)
 const words = { work: (nm, s) => t('Go! {0}', nameAt(nm, s.r)), rest: (nm, s) => t('Rest. {0} is next', nameAt(nm, s.r)), end: () => t('Time!') }
@@ -90,6 +91,8 @@ export default function BoxDayClock({ clock, part, lines, scores = [], setScore,
     box.current?.focus?.()
     return () => { window.removeEventListener('keydown', onKey); setOverlayBack(null) }
   }, [open, setOpen])
+  // Each part starts at its top: scrolled down in A, the rest used to begin out of sight.
+  useEffect(() => { if (box.current) box.current.scrollTop = 0 }, [run.i, run.ended])
   if (!open) return null
   const n = part.blocks.length
   const block = i => lines[i % n] || []
@@ -100,7 +103,7 @@ export default function BoxDayClock({ clock, part, lines, scores = [], setScore,
   const score = i => <Score key={i} name={many ? title(i) : t('How many did you do?')} score={scores[i]} set={x => setScore(i, x)} />
   const step = runStep(run)
   let body
-  if (run.ended) body = <div className="cp-body bx-score">
+  if (run.ended) body = <div className="cp-body bx-score bday-end">
     <h2 className="cp-ready-h">{run.ended === 'stopped' ? t('Clock stopped') : t('Time!')}</h2>
     {Array.from({ length: turnsReached(run) }, (_, i) => i).filter(asks).map(score)}
     <Button variant="primary" onClick={clock.clear}>{t('Done')}</Button>
@@ -110,7 +113,7 @@ export default function BoxDayClock({ clock, part, lines, scores = [], setScore,
     const rest = step.k === 'rest', work = step.k === 'work', paused = run.paused != null
     const show = rest ? i + 1 : i
     const laps = scores[i]?.rounds || 0
-    body = <div className={'cp-body cp-run bx is-' + step.k}>
+    body = <div className={'cp-body cp-run bx bday-clock is-' + step.k}>
       <div className="cp-top">
         <button type="button" className="iconbtn" aria-label={t('Close')} onClick={() => setOpen(false)}><Icon name="chevronDown" /></button>
         <span className="cp-top-t">{clockText(part.clock, n)}</span>
@@ -124,10 +127,12 @@ export default function BoxDayClock({ clock, part, lines, scores = [], setScore,
         </div>
       </div>
       <span className="vh" aria-live="polite">{rest ? t('Rest') : work ? title(i) || 'AMRAP' : t('Get ready')}</span>
-      {rest && asks(i) && score(i)}
-      <List lines={block(show)} which={which} unit={unit} title={work ? t('Repeat until the time is up') : [t('Up next'), title(show)].filter(Boolean).join(' · ')} />
-      {work && asks(i) && <div className="bx-laps"><span className="cp-num" aria-live="polite">{laps ? tn('{0} round', '{0} rounds', laps) : t('Counting rounds here is optional')}</span>
+      <div className="bday-side" key={run.i}>
+        {rest && asks(i) && score(i)}
+        <List lines={block(show)} which={which} unit={unit} title={work ? t('Repeat until the time is up') : [t('Up next'), title(show)].filter(Boolean).join(' · ')} />
+        {work && asks(i) && <div className="bx-laps"><span className="cp-num" aria-live="polite">{laps ? tn('{0} round', '{0} rounds', laps) : t('Counting rounds here is optional')}</span>
         {laps > 0 && <button type="button" className="bx-undo" onClick={() => setScore(i, { rounds: laps - 1 || null })}><Icon name="undo" />{t('Undo')}</button>}</div>}
+      </div>
       <div className="cp-ctrl bx-ctrl">
         {paused ? <button type="button" className="cp-side" onClick={clock.resume}><Icon name="play" /><span>{t('Resume')}</span></button>
           : <button type="button" className="cp-side" onClick={clock.pause}><Icon name="pause" /><span>{t('Pause')}</span></button>}
