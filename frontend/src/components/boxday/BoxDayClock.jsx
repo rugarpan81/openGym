@@ -17,7 +17,8 @@ import { useWakeLock } from '../../lib/wakelock.js'
 import { setOverlayBack } from '../../lib/back.js'
 import { useStore } from '../../store/useStore.js'
 import { bookLock, countDown, feedback } from '../../store/useCircuit.js'
-import { Ring, VoiceToggle, useNow } from '../CircuitPlayer.jsx'
+import { useNow } from '../CircuitPlayer.jsx'
+import ClockFace from '../wod/ClockFace.jsx'
 import { Thumb } from '../Media.jsx'
 import Icon from '../Icon.jsx'
 import { Button, Stepper } from '../ui.jsx'
@@ -146,23 +147,7 @@ export default function BoxDayClock({ clock, part, lines, res, setRes, setScore,
     const how = c.ladder ? t('1, then 2-1, up to {0}', c.ladder) : howTo({ mode: 'fortime', scheme: c.scheme, rounds: c.rounds })
     const upNext = b => [t('Up next'), emom ? part.blocks[b].label : title(b), c.caps && fmtClock(c.caps[b])].filter(Boolean).join(' · ')
     const list = (b, head, key) => !plain && <List key={key} lines={block(b)} which={which} unit={unit} title={head} />
-    body = <div className={'cp-body cp-run bx bday-clock is-' + (rest ? 'rest' : step.k) + (plain && !counts ? ' is-wide' : '')}>
-      <div className="cp-top">
-        <button type="button" className="iconbtn" aria-label={t('Close')} onClick={() => setOpen(false)}><Icon name="chevronDown" /></button>
-        <span className="cp-top-t">{name || clockText(part.clock, n)}</span>
-        <VoiceToggle />
-      </div>
-      <div className="cp-clock" role="timer" aria-live="off">
-        <Ring frac={ends || prep ? ((up ? run.capEndsAt : run.at + total * 1000) - (run.paused ?? now)) / (total * 1000) : 1} phase={rest ? 'rest' : step.k} />
-        <div className="cp-clock-in">
-          <span className="cp-word">{paused ? t('Paused') : word}</span>
-          <span className="cp-time cp-num">{fmtClock(up ? elapsedOf(run, now) : leftOf(run, now))}</span>
-          {up && ends && <span className="cp-cap">{t('{0} left on the clock', fmtClock(leftOf(run, now)))}</span>}
-          {emom && !prep && <span className="cp-cap">{t('Interval {0} of {1}', at, of)}</span>}
-        </div>
-      </div>
-      <span className="vh" aria-live="polite">{emom && work ? t('Interval {0} of {1}', at, of) : word}</span>
-      <div className="bday-side" key={run.i}>
+    const side = <div className="bx-side" key={run.i}>
         {rest && counts && score(i)}
         {timed ? part.blocks.map((x, b) => list(b, [x.label, ...x.notes, b ? '' : how].filter(Boolean).join(' · '), b))
           : show != null && list(show, work ? (emom ? t('Now') : t('Repeat until the time is up')) : upNext(show))}
@@ -170,15 +155,14 @@ export default function BoxDayClock({ clock, part, lines, res, setRes, setScore,
         {work && counts && <div className="bx-laps"><span className="cp-num" aria-live="polite">{laps ? tn('{0} round', '{0} rounds', laps) : t('Counting rounds here is optional')}</span>
         {laps > 0 && <button type="button" className="bx-undo" onClick={() => setScore(i, { rounds: laps - 1 || null })}><Icon name="undo" />{t('Undo')}</button>}</div>}
       </div>
-      <div className="cp-ctrl bx-ctrl">
-        {paused ? <button type="button" className="cp-side" onClick={clock.resume}><Icon name="play" /><span>{t('Resume')}</span></button>
-          : <button type="button" className="cp-side" onClick={clock.pause}><Icon name="pause" /><span>{t('Pause')}</span></button>}
-        {up ? <button type="button" className="cp-main" disabled={paused} onClick={clock.finish}><Icon name="check" /><span>{t('Finished')}</span></button>
-          : work || (rest && emom) ? work && counts && <button type="button" className="cp-main" disabled={paused} onClick={() => { vibrate(40); setScore(i, { rounds: laps + 1 }) }}><span>{t('+1 round')}</span></button>
-          : <button type="button" className="cp-main" disabled={paused} onClick={clock.skip}><Icon name="skipForward" /><span>{t('Go now')}</span></button>}
-      </div>
-      <button type="button" className="cp-stop" onClick={clock.stop}>{t('Stop the clock')}</button>
-    </div>
+    body = <ClockFace phase={rest ? 'rest' : step.k} wide={plain && !counts} title={name || clockText(part.clock, n)} close={() => setOpen(false)} side={side} c={clock}
+      frac={ends || prep ? ((up ? run.capEndsAt : run.at + total * 1000) - (run.paused ?? now)) / (total * 1000) : 1}
+      paused={paused} word={word} time={fmtClock(up ? elapsedOf(run, now) : leftOf(run, now))} say={emom && work ? t('Interval {0} of {1}', at, of) : word}
+      caps={[up && ends && t('{0} left on the clock', fmtClock(leftOf(run, now))), emom && !prep && t('Interval {0} of {1}', at, of)]}>
+      {up ? <button type="button" className="cp-main" disabled={paused} onClick={clock.finish}><Icon name="check" /><span>{t('Finished')}</span></button>
+        : work || (rest && emom) ? work && counts && <button type="button" className="cp-main" disabled={paused} onClick={() => { vibrate(40); setScore(i, { rounds: laps + 1 }) }}><span>{t('+1 round')}</span></button>
+        : <button type="button" className="cp-main" disabled={paused} onClick={clock.skip}><Icon name="skipForward" /><span>{t('Go now')}</span></button>}
+    </ClockFace>
   }
   return createPortal(<div ref={box} className="cp-screen" role="dialog" aria-modal="true" aria-label={t('Circuit timer')} tabIndex={-1} data-box-clock>{body}</div>, document.body)
 }

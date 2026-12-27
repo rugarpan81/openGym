@@ -20,6 +20,7 @@ import Media, { Thumb } from './Media.jsx'
 import Icon from './Icon.jsx'
 import { Button, Row, Switch } from './ui.jsx'
 import { BoxRunning, BoxAsk } from './wod/BoxClock.jsx'
+import ClockFace from './wod/ClockFace.jsx'
 import { boxFits, boxOn, isBox } from '../lib/box.js'
 import { saveWod, wodOf } from '../lib/wod/cycle.ts'
 
@@ -190,23 +191,7 @@ function Running({ S, run, close }) {
   const clock = end != null ? fmtClock(left) : capLeft != null ? fmtClock(capLeft) : fmtClock(Math.floor(((run.paused ?? now) - run.at) / 1000))
   const repsStation = !ahead && step.k === 'work' && base?.mode === 'reps'
   const doneLabel = step.k === 'work' ? (emomDone ? t('Next now') : t('Done')) : t('Go now')
-  return <div className={'cp-body cp-run is-' + phase}>
-    <div className="cp-top">
-      <button type="button" className="iconbtn" aria-label={t('Close')} onClick={close}><Icon name="chevronDown" /></button>
-      <span className="cp-top-t">{roundLabel(run.cfg, step.k === 'work' ? step : focus.k === 'work' ? focus : step, run.stations.length)}</span>
-      <VoiceToggle />
-    </div>
-    <div className="cp-clock" role="timer" aria-live="off">
-      <Ring frac={frac} phase={phase} />
-      <div className="cp-clock-in">
-        <span className="cp-word">{run.paused != null ? t('Paused') : word}</span>
-        <span className="cp-time cp-num">{clock}</span>
-        {capLeft != null && end != null && <span className="cp-cap">{t('{0} left on the clock', fmtClock(capLeft))}</span>}
-      </div>
-    </div>
-    {/* A screen reader hears the step change, not every second. */}
-    {/* A per-side hold (#1394): the side is part of the step, so it is part of the announcement. */}
-    <span className="vh" aria-live="polite">{word} {nameOf(focusSt?.id)} {focusSt?.side ? (focusSt.side === 'L' ? t('Left') : t('Right')) : ''}</span>
+  const side = <div className="bx-side">
     <section className="cp-station" aria-label={showRest ? t('Up next') : nameOf(focusSt?.id)}>
       {showRest && <span className="cp-kicker">{t('Up next')}</span>}
       {/* A per-side hold (#1394): which side this step is, on the work and on what comes next. */}
@@ -221,16 +206,16 @@ function Running({ S, run, close }) {
       {emomDone && <span className="cp-cap">{t('Nice. The rest of the minute is yours.')}</span>}
     </section>
     {after && <div className="cp-after"><span className="cp-kicker">{t('Then')}</span><span>{nameOf(run.stations[after.m]?.id)}</span></div>}
-    <div className="cp-ctrl">
-      {run.paused != null
-        ? <button type="button" className="cp-side" onClick={() => c.resume()}><Icon name="play" /><span>{t('Resume')}</span></button>
-        : <button type="button" className="cp-side" onClick={() => c.pause()}><Icon name="pause" /><span>{t('Pause')}</span></button>}
-      <button type="button" className="cp-main" disabled={run.paused != null} onClick={() => c.done()}>
-        <Icon name={step.k === 'work' && !emomDone ? 'check' : 'skipForward'} /><span>{doneLabel}</span></button>
-      <button type="button" className="cp-side" disabled={run.paused != null} onClick={() => c.skip()}><Icon name="skipForward" /><span>{t('Skip')}</span></button>
-    </div>
-    <button type="button" className="cp-stop" onClick={() => c.stop()}>{t('Stop the clock')}</button>
   </div>
+  return <ClockFace phase={phase} close={close} frac={frac} paused={run.paused != null} word={word} time={clock} side={side} three c={c}
+    title={roundLabel(run.cfg, step.k === 'work' ? step : focus.k === 'work' ? focus : step, run.stations.length)}
+    caps={[capLeft != null && end != null && t('{0} left on the clock', fmtClock(capLeft))]}
+    /* A per-side hold (#1394): the side is part of the step, so it is part of the announcement. */
+    say={`${word} ${nameOf(focusSt?.id)} ${focusSt?.side ? (focusSt.side === 'L' ? t('Left') : t('Right')) : ''}`}>
+    <button type="button" className="cp-main" disabled={run.paused != null} onClick={() => c.done()}>
+      <Icon name={step.k === 'work' && !emomDone ? 'check' : 'skipForward'} /><span>{doneLabel}</span></button>
+    <button type="button" className="cp-side" disabled={run.paused != null} onClick={() => c.skip()}><Icon name="skipForward" /><span>{t('Skip')}</span></button>
+  </ClockFace>
 }
 
 // The index of a step, by walking from the current one (cheap: the next few only).

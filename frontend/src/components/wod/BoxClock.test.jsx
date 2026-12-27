@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useStore } from '../../store/useStore.js'
 import { useCircuit } from '../../store/useCircuit.js'
 import CircuitPlayer from '../CircuitPlayer.jsx'
+import CircuitCard from '../CircuitCard.jsx'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const original = useStore.getState().S
@@ -74,4 +75,26 @@ it('exercise by exercise is one switch away, and stays that way', () => {
   at(1)
   expect(btn('Skip')).toBeTruthy()
   expect(el.querySelector('.bx-list')).toBe(null)
+})
+
+it('the card of the clock goes from the warm-up to an exercise without one, and back', () => {
+  open({ mode: 'circuit', rounds: 3 }, 3)
+  act(() => useStore.setState(({ S }) => ({ S: { ...S, active: { ...S.active, entries: [...S.active.entries, { id: '0043', target: { mode: 'reps', reps: 5 }, sets: [{ w: 60, r: 5, done: false }] }] } } })))
+  const show = unit => act(() => root.render(<CircuitCard unit={unit} />))
+  show([0, 1])
+  expect(el.querySelector('[data-circuit-card]')).not.toBeNull()
+  show([2])
+  expect(el.querySelector('[data-circuit-card]')).toBeNull()
+  show([0, 1])
+  expect(el.querySelector('[data-circuit-card]')).not.toBeNull()
+})
+
+it('every running clock is the same screen, the one that turns into a wall clock on its side', () => {
+  for (const [cfg, prefs] of [[{ mode: 'circuit', rounds: 3 }], [{ mode: 'amrap', cap: 60 }], [{ mode: 'amrap', cap: 60 }, { clock: 'station' }]]) {
+    act(() => C().reset())
+    open(cfg, 3, prefs)
+    tap('Start the clock'); at(1)
+    expect(el.querySelector('.cp-run.bx > .cp-clock .cp-time').textContent).toMatch(/^\d+:\d\d$/)
+    expect(el.querySelector('.cp-run.bx > .bx-side').children.length).toBeGreaterThan(0)
+  }
 })

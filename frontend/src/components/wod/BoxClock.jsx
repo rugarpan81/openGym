@@ -9,7 +9,8 @@ import { runStep, leftOf, elapsedOf } from '../../lib/circuit.js'
 import { boxAsk, ranOut, repsMax, roundsMax, spread } from '../../lib/box.js'
 import { circuitLine, fmtClock, modeName } from '../../lib/circuit-copy.js'
 import { EXIDX } from '../../lib/exercises.ts'
-import { Ring, VoiceToggle, nameOf, targetLine, useNow } from '../CircuitPlayer.jsx'
+import { nameOf, targetLine, useNow } from '../CircuitPlayer.jsx'
+import ClockFace from './ClockFace.jsx'
 import { Thumb } from '../Media.jsx'
 import Icon from '../Icon.jsx'
 import { Button, Stepper } from '../ui.jsx'
@@ -44,31 +45,17 @@ export function BoxRunning({ S, run, close }) {
   const end = prep ? run.at + step.sec * 1000 : run.capEndsAt
   const frac = (end - (run.paused ?? now)) / ((prep ? step.sec : run.cfg.cap) * 1000)
   const paused = run.paused != null
-  return <div className={'cp-body cp-run bx is-' + (prep ? 'prep' : 'work')}>
-    <div className="cp-top">
-      <button type="button" className="iconbtn" aria-label={t('Close')} onClick={close}><Icon name="chevronDown" /></button>
-      <span className="cp-top-t">{circuitLine(run.cfg)}</span>
-      <VoiceToggle />
-    </div>
-    <div className="cp-clock" role="timer" aria-live="off">
-      <Ring frac={frac} phase={prep ? 'prep' : 'work'} />
-      <div className="cp-clock-in">
-        <span className="cp-word">{paused ? t('Paused') : prep ? t('Get ready') : modeName(run.cfg)}</span>
-        <span className="cp-time cp-num">{fmtClock(prep || amrap ? left : elapsedOf(run, now))}</span>
-        {!prep && !amrap && <span className="cp-cap">{t('{0} left on the clock', fmtClock(left))}</span>}
-      </div>
-    </div>
+  const side = <div className="bx-side">
     <List S={S} run={run} />
     {!prep && amrap && <div className="bx-laps"><span className="cp-num" aria-live="polite">{laps ? tn('{0} round', '{0} rounds', laps) : t('Counting rounds here is optional')}</span>
       {laps > 0 && <button type="button" className="bx-undo" onClick={() => c.unlap()}><Icon name="undo" />{t('Undo')}</button>}</div>}
-    <div className="cp-ctrl bx-ctrl">
-      {paused ? <button type="button" className="cp-side" onClick={() => c.resume()}><Icon name="play" /><span>{t('Resume')}</span></button>
-        : <button type="button" className="cp-side" onClick={() => c.pause()}><Icon name="pause" /><span>{t('Pause')}</span></button>}
-      <button type="button" className="cp-main" disabled={paused} onClick={() => (prep || !amrap ? c.done() : c.lap())}>
-        {(prep || !amrap) && <Icon name={prep ? 'skipForward' : 'check'} />}<span>{prep ? t('Go now') : amrap ? t('+1 round') : t('Finished')}</span></button>
-    </div>
-    <button type="button" className="cp-stop" onClick={() => c.stop()}>{t('Stop the clock')}</button>
   </div>
+  return <ClockFace phase={prep ? 'prep' : 'work'} title={circuitLine(run.cfg)} close={close} frac={frac} paused={paused} side={side} c={c}
+    word={prep ? t('Get ready') : modeName(run.cfg)} time={fmtClock(prep || amrap ? left : elapsedOf(run, now))}
+    caps={[!prep && !amrap && t('{0} left on the clock', fmtClock(left))]}>
+    <button type="button" className="cp-main" disabled={paused} onClick={() => (prep || !amrap ? c.done() : c.lap())}>
+      {(prep || !amrap) && <Icon name={prep ? 'skipForward' : 'check'} />}<span>{prep ? t('Go now') : amrap ? t('+1 round') : t('Finished')}</span></button>
+  </ClockFace>
 }
 
 function Time({ run }) {

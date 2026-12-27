@@ -1,8 +1,8 @@
-/* The clock the way a box runs it (components/wod/BoxClock.jsx), over the player's own styles (.cp-). */
+/* The screen of every running clock (ClockFace.jsx, .bx) and what a box's one asks (BoxClock.jsx), over the
+   player's own styles (.cp-). Sizes of the time go here, never in one clock's own file. */
 .bx.cp-body{gap:12px}
-.bx .cp-clock{width:min(64vw,31vh,280px)}
-.bx .cp-time{font-size:clamp(3rem,17vw,5.5rem)}
-.bx .cp-cap{max-width:11em}
+.bx .cp-clock .cp-cap{max-width:11em}
+.bx-side{display:contents}
 .bx .cp-stop{position:relative;z-index:1}
 .bx-list,.bx-reach{width:100%}
 .bx-list .cp-st{padding:6px 14px;min-height:54px}
@@ -14,8 +14,9 @@
 .bx-laps{display:flex;align-items:center;justify-content:center;gap:14px;min-height:44px;margin-top:auto;font-size:var(--fs-callout);font-weight:600;color:var(--label-2,var(--label-dim))}
 .bx-undo{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;color:var(--acc-ink);font-size:var(--fs-subhead);font-weight:500}
 .cp-ctrl.bx-ctrl{grid-template-columns:1fr 2.6fr;margin-top:0;padding:4px 0;position:sticky;bottom:0;background:var(--bg);box-shadow:0 24px 0 var(--bg)}
-.bx-list:nth-last-child(3){margin-bottom:auto}
-.bx-ctrl button{min-height:84px}
+.bx-side>:is(.bx-list,.bx-how):last-child{margin-bottom:auto}
+.bx-ctrl button{min-height:72px}
+.bx-ctrl button:only-child{grid-column:1/-1}
 .bx-ctrl .cp-main{font-size:var(--fs-title3)!important}
 .cp-ask>.btn+.btn{margin-top:-4px}
 .bx-ask{width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:12px 14px;background:var(--surface);border-radius:var(--r-card);font-weight:600}
@@ -34,10 +35,32 @@
 .bx-miss b{font-size:var(--fs-title3)}
 .bx-miss button.on{background:var(--red);color:#fff}
 .bx-way{width:100%;background:var(--surface);border-radius:var(--r-card);overflow:hidden}
-@media (orientation:landscape) and (max-height:640px){
-  .bx .cp-clock{align-self:start}
-  .bx .bx-list{grid-column:2;grid-row:2/4;min-width:0;align-self:start}
-  .bx .bx-laps{grid-column:1/-1;grid-row:4}
-  .bx .cp-ctrl.bx-ctrl{grid-row:5}
-  .bx .cp-stop{grid-row:6}
+/* On its side the phone is a wall clock: digits as big as they fit, no ring, and only what is beside it scrolls. */
+@media (orientation:landscape){
+  .bx.cp-run{max-width:none;height:100%;min-height:0;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:auto minmax(0,1fr) auto;align-items:center;justify-items:center;align-content:stretch;gap:6px 20px}
+  .bx.cp-run .cp-top{grid-column:1/-1;grid-row:1}
+  .bx.cp-run .cp-clock{grid-column:1;grid-row:2;align-self:center;width:100%;aspect-ratio:auto}
+  .bx .cp-ring{display:none}
+  .bx.cp-run .cp-clock-in{max-width:100%}
+  .bx .cp-word{font-size:var(--fs-title2)}
+  .bx.cp-run .cp-time{font-size:min(21vw,50vh)}
+  .bx.cp-run.is-long .cp-time{font-size:min(15vw,50vh)}
+  .bx.cp-run.is-wide .cp-clock{grid-column:1/-1}
+  .bx.cp-run.is-wide:not(.is-long) .cp-time{font-size:min(28vw,56vh)}
+  .bx .bx-side{display:flex;flex-direction:column;gap:10px;grid-column:2;grid-row:2;width:100%;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+  .bx .bx-side>*{flex:none}
+  .bx.is-wide .bx-side{display:none}
+  .bx .bx-laps{margin-top:0;font-size:var(--fs-subhead)}
+  .bx .bx-how{margin-bottom:0}
+  .bx.cp-run .cp-media{width:min(100%,38vh,320px)}
+  /* The drawing is small here: the hint keeps its sign, and its words stay in its label. */
+  .bx .cp-media .gifhint{font-size:0;gap:0;padding:5px 7px;bottom:5px;inset-inline-end:5px}
+  :is(.bx,.bday-end) .bx-ask{flex-wrap:nowrap;padding:6px 12px;font-size:var(--fs-subhead)}
+  :is(.bx,.bday-end) .bx-ask>span{flex:1 1 0;min-width:0}
+  :is(.bx,.bday-end) .bx-ask .stp{flex:0 0 8.5rem;min-width:0}
+  :is(.bx,.bday-end) .bx-ask small{display:none}
+  .bx.cp-run .cp-ctrl{grid-column:1;grid-row:3;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;max-width:480px;margin:0;padding:0;position:static;box-shadow:none}
+  .bx .cp-ctrl button{min-height:48px;flex-direction:row;gap:8px}
+  .bx .cp-ctrl .cp-main{font-size:var(--fs-callout)!important}
+  .bx.cp-run .cp-stop{grid-column:2;grid-row:3}
 }

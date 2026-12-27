@@ -244,7 +244,9 @@ export const exerciseOwnName = (ex: Partial<Exercise> | null | undefined): strin
   // context. Compared in the active language's own casing rules, not hardcoded to one —
   // this only ever differs from ordinary casing for languages with locale-specific rules
   // (e.g. Turkish dotless i), which does not include any language shipped here today.
-  return translated.toLocaleLowerCase(lang) === ex.n!.toLocaleLowerCase('en')
+  // Nor where the translation already carries it: "gusano (inchworm)".
+  const low = translated.toLocaleLowerCase(lang), en = ex.n!.toLocaleLowerCase('en')
+  return low === en || (low.includes('(') && low.includes(en))
       || !enParens
     ? own
     : `${own} ${englishInParens(ex.n)}`

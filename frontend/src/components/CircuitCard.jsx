@@ -14,6 +14,8 @@ import { Button } from './ui.jsx'
 export default function CircuitCard({ unit }) {
   const A = useStore(s => s.S.active)
   const run = useCircuit(s => s.run)
+  // Before any return: one card goes from a unit with a clock to one without, and hooks cannot come and go.
+  const asking = useCircuit(s => !!s.ask?.box)
   if (!A || !unit?.length) return null
   const cfg = circuitOf(A.entries, unit, { onTarget: true })
   if (!cfg) return null
@@ -23,7 +25,7 @@ export default function CircuitCard({ unit }) {
   const mine = run && run.sg === sg && (run.wid == null || run.wid === A.id) ? run : null
   const live = mine && !mine.ended
   // It ended and its result has not been said yet (lib/box.js).
-  const owed = useCircuit(s => !!s.ask?.box) && mine?.ended
+  const owed = asking && mine?.ended
   const done = (A.circuits || []).filter(c => c.sg === sg).at(-1)
   const step = live ? runStep(mine) : null
   const sub = live ? (mine.paused != null ? t('Paused') : roundLabel(mine.cfg, step, mine.stations.length))

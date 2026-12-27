@@ -339,3 +339,10 @@ test('de-CH derives the Swiss spelling from the German pack', () => {
     expect(swiss[id], id).not.toContain('ß')
   }
 })
+
+test('an English title the translation already carries is not said twice', () => {
+  _setLangState('es', {}, null, { 1471: 'gusano (inchworm)', '0043': 'sentadilla' })
+  expect(exerciseNameFor({ id: '1471', n: 'inchworm' })).toBe('gusano (inchworm)')
+  expect(exerciseNameFor({ id: '0043', n: 'squat' })).toContain('(squat)')
+  _setLangState('en', {}, null, null)
+})
