@@ -241,6 +241,8 @@
 .xm-housesvg .xm-gumdrop{fill:var(--xm-red)}.xm-housesvg .xm-g2{fill:var(--xm-green)}.xm-housesvg .xm-g3{fill:#7fd3ff}
 [data-season="christmas"] :is(.card,.sect-b,.tile):has(> .xm-peek){position:relative}
 [data-season="christmas"] .sect-b:has(> .xm-plandeco){position:relative}
+/* Room for the tree beside a text (openGym WOD). */
+[data-season="christmas"] .plan-mode-locked{padding-inline-end:52px}
 .xm-plandeco{position:absolute;top:8px;inset-inline-end:16px;width:46px;height:34px;pointer-events:none;z-index:1}
 .xm-plandeco .xm-pk{position:absolute;right:18px;bottom:0;width:24px;transform-origin:50% 100%;animation:xm-popin .6s cubic-bezier(.3,1.5,.5,1) .5s both}
 .xm-plandeco .xm-pk-gift{right:0;width:17px;animation-delay:.7s}

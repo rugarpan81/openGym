@@ -23,7 +23,7 @@ export const planWays = S => [
   { icon: 'kettlebell', label: t('WOD'), sub: t('4 to 12 weeks written for your kit, your level and your time.'), onClick: () => go(S.wod?.cycle ? '/plan/wod' : '/plan/wod/new') },
   { icon: 'pencil', label: t('My own plan'), sub: t('Starts an empty routine: you pick the exercises.'), onClick: () => newRoutine() },
   { icon: 'clipboard', label: t('Load starter plan'), onClick: starterPlanSheet },
-  { icon: 'calendar', label: t('Programmes'), sub: t('Your routines as a block of weeks, with starter programmes to try.'), onClick: () => go('/plan/programmes') },
+  { icon: 'calendar', label: t('My plans'), sub: t('The one you follow, the ones on hold and ready-made programmes.'), onClick: () => go('/plan/programmes') },
   routineSources(S.workouts, 1).length > 0 && { icon: 'history', label: t('Routine from a past workout'), onClick: () => routineFromWorkoutSheet(id => go('/plan/r/' + id)) },
 ].filter(Boolean)
 

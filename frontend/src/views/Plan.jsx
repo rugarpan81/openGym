@@ -190,7 +190,7 @@ export default function Plan() {
     {/* With the Coach's button too, the buttons take a line of their own on a phone. */}
     <div className="hdr" style={showCoach ? { flexWrap: 'wrap' } : undefined}>
       <SeasonDeco spot="header-bats" />
-      <div><h1>{t('Plan')}</h1><div className="sub">{mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</div></div>
+      <div><h1>{t('Plan')}</h1><div className="sub">{cycle && isOurs(S, cycle) ? t('Your WOD cycle') : mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</div></div>
       <div className="hdr-actions" style={showCoach ? { flex: '0 1 auto', flexWrap: 'wrap' } : undefined}>
         {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
         <Button size="sm" variant="tinted" icon="plus" onClick={createPlanSheet}>{t('Create plan')}</Button>
@@ -204,7 +204,7 @@ export default function Plan() {
       <Icon name="calendar" /><span className="grow">{S.programmes?.[S.programme?.id]?.name || t('Programme')}</span><span className="tag acc">{progChip}</span>
     </button>}
     {cycle && <button type="button" className="prog-strip" onClick={() => nav('/plan/wod')}>
-      <Icon name="kettlebell" /><span className="grow">{t('WOD cycle')} · {goalName(cycle.goal)}</span><span className="tag acc">{t('Week {0} of {1}', cycle.w + 1, cycle.weeks)}</span>
+      <Icon name="kettlebell" /><span className="grow">{t('WOD cycle')} · {goalName(cycle.goal)}</span><span className={'tag' + (cycle.paused ? '' : ' acc')}>{cycle.paused ? t('Paused') : t('Week {0} of {1}', cycle.w + 1, cycle.weeks)}</span>
     </button>}
     {view === 'routines'
       ? <Routines S={S} update={update} nav={nav} />
@@ -325,7 +325,7 @@ function Schedule({ S, update, nav, mode }) {
   const editing = editLoop && !external
 
   return <>
-    <Section className="plan-mode" tour="plan-mode" footer={mode === 'rotation'
+    <Section className="plan-mode" tour="plan-mode" footer={byCycle ? t('They go in order, with no fixed day: the next one waits until you do it.') : mode === 'rotation'
       ? t('Routines in a loop. Whatever is next stays next until you train it, whatever the day.')
       : t('The same routines on the same weekdays, every week.')}>
       <Row icon="repeat" iconTint="var(--orange)" title={t('How you train')}>
@@ -361,7 +361,7 @@ function Schedule({ S, update, nav, mode }) {
       <p className="sect-f">{t('Want two routines on one day? Tap the day and pick both.')}</p>
     </> : <div className="rotation">
       <div className="row between plan-sec-h">
-        <h4 className="sec">{t('The loop')}{external && !byCycle && <span className="tag" style={{ marginInlineStart: 8 }}>{t('Externally managed')}</span>}</h4>
+        <h4 className="sec">{byCycle ? t('This week in your WOD cycle') : t('The loop')}{external && !byCycle && <span className="tag" style={{ marginInlineStart: 8 }}>{t('Externally managed')}</span>}</h4>
         {/* A coach's own queue is read-only here: the one way to change what it holds is to
             adopt it first ("Use this rotation" below), never a tap on one of its rows. */}
         {!external && <div className="row plan-sec-acts" style={{ gap: 6 }}>
@@ -434,6 +434,7 @@ function Schedule({ S, update, nav, mode }) {
     {S.routines.length > 0 && <Section className="plan-link">
       <Row icon="chart" iconTint="var(--indigo)" title={t('Weekly muscle volume')} subtitle={t('Now in Stats, next to Muscle balance')}
         accessory="chevron" onClick={() => nav('/stats?focus=weekly-volume')} />
+      <Row icon="calendar" title={t('My plans')} subtitle={t('The one you follow, the ones on hold and ready-made programmes.')} accessory="chevron" onClick={() => nav('/plan/programmes')} />
     </Section>}
   </>
 }

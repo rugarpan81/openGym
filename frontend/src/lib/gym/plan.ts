@@ -11,7 +11,7 @@
 // exercise the kit, the level and the sore spots allow, a different one each time a job comes back.
 import type { State, Routine, RoutineSlot } from '../../types/model.ts'
 import type { Zone } from '../wod/types.ts'
-import { wodOf, pauseCycle } from '../wod/cycle.ts'
+import { wodOf, stepAside } from '../wod/cycle.ts'
 import { mix } from '../wod/engine.ts'
 import { saveProgramme, startProgramme, programmeStatus } from '../programmes.js'
 import { isoOf, todayISO, uid, weekKey, weekStartOf } from '../format.ts'
@@ -256,8 +256,7 @@ export interface Words { name: string; folder: string; note: string; session: (k
  */
 export function startPlan(s: GymDoc, d: GymDraft, words: Words, today: string = todayISO(), now = Date.now()): boolean {
   if (s.active) return false
-  const c = wodOf(s).cycle
-  if (c && !c.paused) pauseCycle(s, today, now)
+  stepAside(s, today, now)
   const routines: Routine[] = d.sessions.map((x, i) => ({
     id: uid(), name: words.session(x.key, i), emoji: GLYPH[x.key.slice(0, -1)]!, folder: words.folder, note: words.note, ex: x.items.map(slotOf),
   }))

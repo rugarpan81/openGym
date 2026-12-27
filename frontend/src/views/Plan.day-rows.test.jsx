@@ -97,7 +97,7 @@ describe('Plan — Create plan', () => {
 
   it('holds every way to a plan', () => {
     const items = create()
-    expect(items.filter(Boolean).map(i => i.label)).toEqual(['Gym', 'WOD', 'My own plan', 'Load starter plan', 'Programmes'])
+    expect(items.filter(Boolean).map(i => i.label)).toEqual(['Gym', 'WOD', 'My own plan', 'Load starter plan', 'My plans'])
     items[0].onClick()
     expect(mocks.nav).toHaveBeenLastCalledWith('/plan/gym/new', expect.anything())
     items[1].onClick()

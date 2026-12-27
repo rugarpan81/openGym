@@ -25,9 +25,11 @@ vi.mock('../store/useUI.js', () => {
   useUI.getState = () => api
   return { useUI }
 })
-vi.mock('react-router-dom', () => ({ useNavigate: () => to => mocks.navs.push(to), useParams: () => mocks.params }))
+vi.mock('react-router-dom', () => ({ useNavigate: () => to => mocks.navs.push(to), useParams: () => mocks.params, useLocation: () => ({}) }))
+vi.mock('../components/CreatePlan.jsx', () => ({ createPlanSheet: vi.fn() }))
 vi.mock('../sheets.jsx', () => ({ confirmSheet: o => { mocks.confirm = o }, exportProgrammeFile: vi.fn() }))
 
+const { asideOf, draftCycle, startCycle, wodOf } = await import('../lib/wod/cycle.ts')
 const { default: Programmes, ProgrammeEdit } = await import('./Programmes.jsx')
 
 // A fixed clock (only Date is faked): Monday 00:30 local, the first minutes of a week, right after
@@ -71,6 +73,54 @@ describe('the programme list', () => {
     const [p] = Object.values(mocks.S.programmes)
     expect(p.days).toEqual({ 1: ['r1'] })
     expect(p.weeks).toHaveLength(4)
+  })
+})
+
+describe('with a WOD cycle', () => {
+  it('one plan at a time: a programme pauses the cycle, and each waits for the other', () => {
+    startCycle(mocks.S, draftCycle(wodOf(mocks.S), { goal: 'general', weeks: 4, days: 3, minutes: 45, seed: 5 }))
+    mocks.S.programmes = { P: { id: 'P', name: 'Block', at: 1, days: { 3: ['r1'] }, weeks: [{}, {}] } }
+    mocks.params = { id: 'P' }
+    render(<Programmes />)
+    expect(host.querySelector('[data-cycle-card]').textContent).toContain('Running now')
+    expect(host.textContent).toContain('Your plan from before')
+    render(<ProgrammeEdit />)
+    click(button('Start programme'))
+    expect(mocks.confirm.message).toContain('Your WOD cycle is paused')
+    act(() => mocks.confirm.onConfirm())
+    expect(wodOf(mocks.S).cycle.paused).toBe('2026-10-26')
+    expect(mocks.S.queue).toBeNull()
+    expect(mocks.S.week).toEqual({ 3: ['r1'] })
+    // Back to the cycle: it asks, and the programme is on hold.
+    render(<Programmes />)
+    click(button('Go on with the cycle'))
+    act(() => mocks.confirm.onConfirm())
+    expect(mocks.S.week).toEqual({})
+    expect(mocks.S.programme).toBeNull()
+    expect(asideOf(mocks.S).programme.id).toBe('P')
+    // And back to the programme, from its row.
+    render(<Programmes />)
+    click([...host.querySelectorAll('.lrow.tap')].find(r => r.textContent.includes('On hold')))
+    act(() => mocks.confirm.onConfirm())
+    expect(mocks.S.programme).toMatchObject({ id: 'P', startedOn: '2026-10-26' })
+    expect(mocks.S.week).toEqual({ 3: ['r1'] })
+    // The plan from before all of it is still the one at the end.
+    render(<Programmes />)
+    click(button('End programme'))
+    act(() => mocks.confirm.onConfirm())
+    expect(mocks.S.week).toEqual({ 1: ['r1'] })
+  })
+
+  it('starts nothing in the middle of a workout', () => {
+    startCycle(mocks.S, draftCycle(wodOf(mocks.S), { goal: 'general', weeks: 4, days: 3, minutes: 45, seed: 5 }))
+    mocks.S.programmes = { P: { id: 'P', name: 'Block', at: 1, days: { 3: ['r1'] }, weeks: [{}] } }
+    mocks.S.active = { id: 'a' }
+    mocks.params = { id: 'P' }
+    render(<ProgrammeEdit />)
+    click(button('Start programme'))
+    act(() => mocks.confirm.onConfirm())
+    expect(mocks.S.programme).toBeNull()
+    expect(wodOf(mocks.S).cycle.paused).toBeUndefined()
   })
 })
 

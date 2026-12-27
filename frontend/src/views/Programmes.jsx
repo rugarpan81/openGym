@@ -1,4 +1,4 @@
-// Plan → Programmes (#159): the list, a programme's weeks, and the running one's controls. The
+// "My plans" (#159, and openGym WOD's: the WOD cycle is on it too): the list, a programme's weeks, and the running one's controls. The
 // model is lib/programmes.js; this screen only ever writes through it.
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -9,6 +9,10 @@ import { DAYS, exerciseNameText, fmtNum, todayISO, weekOrder, weekStartOf } from
 import { confirmSheet, exportProgrammeFile } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import EmptyState from '../components/EmptyState.jsx'
+import { AsideRow, CycleCard, cycleRuns, insteadOfCycle } from '../components/PlanNow.jsx'
+import { createPlanSheet } from '../components/CreatePlan.jsx'
+import { Head } from '../components/wod/parts.jsx'
+import { asideOf, wodOf } from '../lib/wod/cycle.ts'
 import { Button, NumberField, Row, Section, Stepper, Switch } from '../components/ui.jsx'
 import { effortOf, modeOf, isBw } from '../lib/history.ts'
 import { exOr } from '../lib/exercises.ts'
@@ -51,13 +55,16 @@ function scheduleSummary(S, p) {
 }
 
 function confirmStart(p) {
+  const { S } = useStore.getState()
+  const now = programmeStatus(S)
+  const first = cycleRuns(S) ? t('Your WOD cycle is paused and waits for you. Everything you logged stays.')
+    : now && !now.done ? t('“{0}” ends here. Its routines and everything you logged stay.', now.programme.name || t('Programme')) : ''
   confirmSheet({
     title: t('Start “{0}”?', p.name || t('Programme')),
-    message: t('Its schedule takes over your plan until you end it. Then your plan comes back as it was.'),
+    message: [first, t('Its schedule takes over your plan until you end it. Then your plan comes back as it was.')].filter(Boolean).join(' '),
     confirmText: t('Start programme'),
     onConfirm: () => {
-      useStore.getState().update(s => { startProgramme(s, p.id) })
-      useUI.getState().toast(t('Week 1 starts now. Have fun!'))
+      if (insteadOfCycle(s => { startProgramme(s, p.id) })) useUI.getState().toast(t('Week 1 starts now. Have fun!'))
     },
   })
 }
@@ -89,14 +96,14 @@ function RunningCard({ S, nav }) {
     {st.done ? <>
       <div className="small" style={{ margin: '8px 0' }}>{t('“{0}” is done. Nicely lifted. What next?', p.name || t('Programme'))}</div>
       <div className="prog-actions">
-        <Button size="sm" variant="tinted" onClick={() => update(s => { repeatProgramme(s, todayISO(), REPEAT_BUMP) })}>{t('Again, a bit heavier')}</Button>
-        <Button size="sm" variant="tinted" onClick={() => update(s => { repeatProgramme(s) })}>{t('Run it again')}</Button>
+        <Button size="sm" variant="tinted" onClick={() => insteadOfCycle(s => { repeatProgramme(s, todayISO(), REPEAT_BUMP) })}>{t('Again, a bit heavier')}</Button>
+        <Button size="sm" variant="tinted" onClick={() => insteadOfCycle(s => { repeatProgramme(s) })}>{t('Run it again')}</Button>
         <Button size="sm" onClick={() => update(s => { endProgramme(s) })}>{t('Back to my plan')}</Button>
       </div>
       <div className="small dim" style={{ marginTop: 6 }}>{t('Heavier means every %1RM goes up {0} points.', fmtNum(REPEAT_BUMP))}</div>
     </> : <div className="prog-actions">
       {st.paused
-        ? <Button size="sm" variant="tinted" icon="play" onClick={() => update(s => { resumeProgramme(s) })}>{t('Resume')}</Button>
+        ? <Button size="sm" variant="tinted" icon="play" onClick={() => insteadOfCycle(s => { resumeProgramme(s) })}>{t('Resume')}</Button>
         : <Button size="sm" variant="tinted" icon="pause" onClick={() => update(s => { pauseProgramme(s) })}>{t('Pause')}</Button>}
       <Button size="sm" onClick={() => nav('/plan/prog/' + p.id)}>{t('Edit')}</Button>
       <Button size="sm" variant="danger" onClick={() => confirmEnd(p.name)}>{t('End programme')}</Button>
@@ -112,7 +119,8 @@ export default function Programmes() {
   const runningId = programmeStatus(S)?.programme.id
 
   const create = () => {
-    const p = newProgramme(S, t('My programme'), 4)
+    // With a cycle on, your own schedule is the one it put aside.
+    const p = newProgramme({ ...S, ...(asideOf(S) && { ...asideOf(S), queue: null }) }, t('My programme'), 4)
     update(s => { saveProgramme(s, p) })
     nav('/plan/prog/' + p.id)
   }
@@ -128,13 +136,13 @@ export default function Programmes() {
   }
 
   return <div className="narrow">
-    <div className="hdr">
-      <button className="iconbtn" data-back="/plan" onClick={() => nav('/plan')} aria-label={t('Plan')}><Icon name="chevronLeft" /></button>
-      <div style={{ flex: 1, margin: '0 12px', minWidth: 0 }}><h1>{t('Programmes')}</h1>
-        <div className="sub">{t('Your routines as a block of weeks, each week with its own %1RM or RPE.')}</div></div>
-    </div>
+    <Head title={t('My plans')} sub={t('You follow one at a time.')} back="/plan" />
+    {cycleRuns(S) && <CycleCard />}
     <RunningCard S={S} nav={nav} />
-    <Section title={t('Your programmes')}>
+    {wodOf(S).cycle?.paused && <CycleCard />}
+    {asideOf(S) && <Section title={t('On hold')}><AsideRow /></Section>}
+    <Button variant="tinted" icon="plus" onClick={createPlanSheet}>{t('Create plan')}</Button>
+    <Section title={t('Your programmes')} footer={t('Weight routines that repeat for some weeks, a little harder each week. A gym plan is one of these.')}>
       {list.length ? list.map(p => <Row key={p.id} icon="calendar" title={p.name || t('Programme')} accessory="chevron"
         subtitle={tn('{0} week', '{0} weeks', p.weeks.length) + (p.id === runningId ? ' · ' + t('running') : '')}
         onClick={() => nav('/plan/prog/' + p.id)} />)
@@ -143,7 +151,7 @@ export default function Programmes() {
         </EmptyState>}
     </Section>
     {list.length > 0 && <Button variant="tinted" icon="plus" onClick={create}>{t('New programme')}</Button>}
-    <Section title={t('Starter programmes')} footer={t('Each adds its own routines, so your plan stays as it is until you start it.')}>
+    <Section title={t('Ready-made programmes')} footer={t('Each adds its own routines, so your plan stays as it is until you start it.')}>
       {starterProgrammeOptions().map(o => {
         const c = STARTER_COPY[o.id]()
         return <Row key={o.id} icon="clipboard" title={c.name} accessory="chevron"
@@ -236,7 +244,7 @@ export function ProgrammeEdit() {
   const update = useStore(s => s.update)
   const p = programmeById(S, id)
   if (!p) return <div className="narrow"><div className="hdr">
-    <button className="iconbtn" data-back="/plan/programmes" onClick={() => nav('/plan/programmes')} aria-label={t('Programmes')}><Icon name="chevronLeft" /></button>
+    <button className="iconbtn" data-back="/plan/programmes" onClick={() => nav('/plan/programmes')} aria-label={t('My plans')}><Icon name="chevronLeft" /></button>
   </div><div className="empty">{t('This programme is gone.')}</div></div>
   const st = programmeStatus(S)
   const running = st?.programme.id === id
@@ -251,7 +259,7 @@ export function ProgrammeEdit() {
 
   return <div className="narrow">
     <div className="hdr">
-      <button className="iconbtn" data-back="/plan/programmes" onClick={() => nav('/plan/programmes')} aria-label={t('Programmes')}><Icon name="chevronLeft" /></button>
+      <button className="iconbtn" data-back="/plan/programmes" onClick={() => nav('/plan/programmes')} aria-label={t('My plans')}><Icon name="chevronLeft" /></button>
       <div style={{ flex: 1, margin: '0 12px', minWidth: 0 }}>
         <input className="input" defaultValue={p.name} aria-label={t('Name')} style={{ fontWeight: 600, fontSize: 'var(--fs-title3)', letterSpacing: '-.021em', width: '100%' }}
           onChange={e => { const v = e.target.value.trim(); edit(cur => ({ ...cur, name: v || t('Programme') })) }} />

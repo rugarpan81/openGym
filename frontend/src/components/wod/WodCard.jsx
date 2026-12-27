@@ -6,8 +6,9 @@ import { t, tn } from '../../lib/i18n.js'
 import { fmtDate, todayISO } from '../../lib/format.ts'
 import { queueOf } from '../../lib/queue.ts'
 import Icon from '../Icon.jsx'
+import { goOnCycle } from '../PlanNow.jsx'
 import { Button } from '../ui.jsx'
-import { wodOf, openSlots, progressOf, startWeekNow, cycleCtx, resumeCycle } from '../../lib/wod/cycle.ts'
+import { wodOf, openSlots, progressOf, startWeekNow, cycleCtx } from '../../lib/wod/cycle.ts'
 import { goalName, sessionTitle } from '../../lib/wod/names.ts'
 import { wodToday } from '../../lib/wod/routine.ts'
 import { wodSessionSheet } from './SessionSheet.jsx'
@@ -52,7 +53,7 @@ export default function WodCard() {
     <div className="wod-bar" role="img" aria-label={t('{0} of {1} sessions done', p.done, p.total)}><i style={{ width: `${(p.done / p.total) * 100}%` }} /></div>
     {!S.active && <WodAsks />}
     {!S.active && next != null && <div className="wod-acts">
-      {c.paused ? <Button variant="tinted" icon="play" onClick={() => update(s => { resumeCycle(s) })}>{t('Go on with the cycle')}</Button>
+      {c.paused ? <Button variant="tinted" icon="play" onClick={() => goOnCycle()}>{t('Go on with the cycle')}</Button>
         : waits ? <Button variant="tinted" onClick={() => update(s => { startWeekNow(s) })}>{t('Start the next week now')}</Button>
         : <Button variant="primary" icon="play" onClick={() => wodSessionSheet(next)}>{titleOf(c.plan[c.w][next])}</Button>}
     </div>}

@@ -8,7 +8,7 @@ import { fmtNum } from '../../lib/format.ts'
 import { menuSheet, confirmSheet, startFlow } from '../../sheets.jsx'
 import Icon from '../Icon.jsx'
 import { Button } from '../ui.jsx'
-import { wodOf, routineIdOf, slotKey, setTodayKit, changeWod, changeMove, skipSession, putFirst, liftElsewhere, cycleCtx, resumeCycle } from '../../lib/wod/cycle.ts'
+import { wodOf, routineIdOf, slotKey, setTodayKit, changeWod, changeMove, skipSession, putFirst, liftElsewhere, cycleCtx } from '../../lib/wod/cycle.ts'
 import { sessionMin, substitutes } from '../../lib/wod/engine.ts'
 import { MOVE, LIFT, lvl } from '../../lib/wod/moves.ts'
 import { strengthLoad } from '../../lib/wod/load.ts'
@@ -16,6 +16,7 @@ import { realDose, fixOf, wodToday } from '../../lib/wod/routine.ts'
 import { moveName, liftName, anyName, drillName, typeName, wodTitle, sessionTitle, doseText, skillName, kitName } from '../../lib/wod/names.ts'
 import { fmtClock } from '../../lib/circuit-copy.js'
 import { kitTodaySheet, kitLabel } from './KitEditor.jsx'
+import { goOnCycle } from '../PlanNow.jsx'
 import { startPickerSheet } from '../StartSheets.jsx'
 import { FeelPicker } from './Feel.jsx'
 import { ExName, paceText, termsOf, wodHelpSheet } from './Help.jsx'
@@ -122,7 +123,7 @@ function SessionSheet({ i: first, close, open }) {
   const level = lvl(w.athlete.level)
   const min = Math.round(sessionMin(session, c.minutes, level))
   // Training one of its sessions ends a pause.
-  const start = () => { close(); if (c.paused) update(s => { resumeCycle(s) }); startFlow([routineIdOf(c, c.w, first)]) }
+  const start = () => { close(); goOnCycle(() => startFlow([routineIdOf(c, c.w, first)])) }
   const skip = () => confirmSheet({
     title: t('Leave this session out?'), message: t('It is not made up for later. The cycle goes on with the next one.'), confirmText: t('Leave it out'), danger: true,
     onConfirm: () => { close(); update(s => { skipSession(s, first) }) },

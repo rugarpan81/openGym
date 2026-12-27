@@ -19,7 +19,7 @@ import type { ISODate, State, Routine, Workout } from '../../types/model.ts'
 import { todayISO, uid, weekKey, weekStartOf } from '../format.ts'
 import { queueOf } from '../queue.ts'
 import { stopPass, startPass } from '../rotation.js'
-import { pauseProgramme, resumeProgramme } from '../programmes.js'
+import { endProgramme, pauseProgramme, programmeById, resumeProgramme } from '../programmes.js'
 import { t } from '../i18n-core.ts'
 import { RULES, adaptTo, around, generate, lighten, rerollWod, swapMove, unadapt, liftFits, mix } from './engine.ts'
 import { loadCtx } from './load.ts'
@@ -209,6 +209,35 @@ function putAside(s: WodDoc, today: ISODate): unknown {
   Object.assign(s, { rotation: null, scheduleMode: 'week', programme: null, week: {} })
   return saved
 }
+/** What putAside kept, in place again. */
+function putBack(s: WodDoc, saved: unknown, today: ISODate, now: number): void {
+  const sv = obj(saved)
+  Object.assign(s, { week: clone(sv.week || {}), rotation: clone(sv.rotation ?? null), scheduleMode: sv.scheduleMode ?? null })
+  if (sv.queue) s.queue = clone(sv.queue) as State['queue']
+  if (sv.programme) {
+    Object.assign(s, { programme: clone(sv.programme) })
+    resumeProgramme(s, today)
+    // Deleted meanwhile: its schedule goes too, and the plan from before it comes back.
+    if (!programmeById(s, obj(sv.programme).id)) { endProgramme(s, today, now); return }
+  }
+  if (sv.pass && s.rotation) startPass(s, today, now)
+}
+/** The plan the cycle put aside, while it is still the one to come back: its schedule, and its programme if it was one. */
+export function asideOf(S: WodDoc): { week: State['week']; rotation: unknown; scheduleMode: unknown; programme: { id: string } | null } | null {
+  const c = wodOf(S).cycle
+  const sv = obj(c?.saved)
+  if (!c || ownPlan(isOurs(S, c) ? { ...S, queue: null } : S)) return null
+  if (!sv.programme && !sv.queue && !sv.rotation && !Object.values(obj(sv.week)).some(x => (x as unknown[] | null)?.length)) return null
+  return { week: (sv.week || {}) as State['week'], rotation: sv.rotation ?? null, scheduleMode: sv.scheduleMode ?? null, programme: (sv.programme as { id: string } | null) || null }
+}
+/** One plan at a time: the cycle pauses and the plan it had put aside is back, for that one or another to go on. False, with nothing changed, in the middle of a workout. */
+export function stepAside(s: WodDoc, today: ISODate = todayISO(), now = Date.now()): boolean {
+  if (s.active && wodOf(s).cycle && !wodOf(s).cycle!.paused) return false
+  pauseCycle(s, today, now)
+  const c = wodOf(s).cycle
+  if (c && asideOf(s)) { putBack(s, c.saved, today, now); saveWod(s, { cycle: { ...c, saved: null } }) }
+  return true
+}
 /** The calendar week a cycle's week begun today is trained in. Late in it, it runs through the next one, or it would be over in two days. */
 function weekFrom(s: WodDoc, today: ISODate): ISODate {
   const week = weekKey(today, weekStartOf(s))
@@ -234,14 +263,8 @@ export function endCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now(
   if (!c) return null
   s.routines = s.routines.filter(r => !String(r.id).startsWith(`wod-${c.id}-`))
   if (isOurs(s, c)) s.queue = null
-  const sv = obj(c.saved)
   // A plan made while the cycle ran is newer than the one put aside: it stays.
-  if (!ownPlan(s)) {
-    Object.assign(s, { week: clone(sv.week || {}), rotation: clone(sv.rotation ?? null), scheduleMode: sv.scheduleMode ?? null })
-    if (sv.queue) s.queue = clone(sv.queue) as State['queue']
-    if (sv.programme) { Object.assign(s, { programme: clone(sv.programme) }); resumeProgramme(s, today) }
-    if (sv.pass && s.rotation) startPass(s, today, now)
-  }
+  if (!ownPlan(s)) putBack(s, c.saved, today, now)
   const done = Object.values(c.state).filter(x => x.st === 'done').length
   const came = Object.keys(c.state)
   const ran = came.reduce((n, k) => Math.max(n, Number(k.split('-')[0]) + 1), 0)

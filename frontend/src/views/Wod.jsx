@@ -10,7 +10,7 @@ import { queueOf } from '../lib/queue.ts'
 import { menuSheet, confirmSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, MultiSelectRow, NumberField, Row, Section, Segmented, SelectRow, Stepper, Switch } from '../components/ui.jsx'
-import { wodOf, saveWod, draftCycle, startCycle, endCycle, openSlots, progressOf, slotKey, startWeekNow, lightWeek, replan, adaptNow, cycleCtx, pauseCycle, resumeCycle } from '../lib/wod/cycle.ts'
+import { wodOf, saveWod, draftCycle, startCycle, endCycle, openSlots, progressOf, slotKey, startWeekNow, lightWeek, replan, adaptNow, cycleCtx, pauseCycle } from '../lib/wod/cycle.ts'
 import { WEEKS, DAYS, MINUTES } from '../lib/wod/engine.ts'
 import { MOVES, SKILLS, LEVELS } from '../lib/wod/moves.ts'
 import { MARKS } from '../lib/wod/load.ts'
@@ -21,6 +21,7 @@ import { whyText } from '../components/wod/Next.jsx'
 import KitEditor from '../components/wod/KitEditor.jsx'
 import { wodSessionSheet } from '../components/wod/SessionSheet.jsx'
 import { Head, Chips } from '../components/wod/parts.jsx'
+import { goOnCycle } from '../components/PlanNow.jsx'
 import { WodAsks } from '../components/wod/Feel.jsx'
 import { wodHelpSheet } from '../components/wod/Help.jsx'
 import '../components/wod/wod.css'
@@ -243,7 +244,7 @@ export default function WodCycle() {
     items: [
       { icon: 'gear', label: t('Change days, kit or limits'), sub: t('What is left of the cycle is written again'), onClick: () => nav('/plan/wod/me') },
       { icon: 'bed', label: t('Make this week a light one'), sub: t('Fewer sets, lighter, shorter WODs'), disabled: !open.length || open.every(i => c.plan[c.w][i].deload), onClick: () => update(s => { lightWeek(s) }) },
-      c.paused ? { icon: 'play', label: t('Go on with the cycle'), onClick: () => update(s => { resumeCycle(s) }) }
+      c.paused ? { icon: 'play', label: t('Go on with the cycle'), onClick: () => goOnCycle() }
         : { icon: 'pause', label: t('Pause the cycle'), sub: S.active ? t('Finish the current workout first.') : t('For a trip or an illness. It waits for you and no session is lost.'), disabled: !!S.active, onClick: () => update(s => { pauseCycle(s) }) },
       { icon: 'plus', label: t('New cycle'), onClick: () => nav('/plan/wod/new') },
       { icon: 'flag', label: t('End the cycle'), danger: true, onClick: () => confirmSheet({
@@ -256,7 +257,7 @@ export default function WodCycle() {
     <div className="wod-bar" style={{ margin: '-6px 0 20px' }} aria-hidden="true"><i style={{ width: `${(p.done / p.total) * 100}%` }} /></div>
     {c.paused && <div className="wod-ask" data-wod-paused>
       <p className="wod-note"><Icon name="pause" /><span>{t('Paused since {0}. You go on in this same week, with the sessions you had left. After more than {1} days without training it starts softer.', fmtDate(c.paused), w.prefs.backDays)}</span></p>
-      <Button size="sm" variant="tinted" icon="play" onClick={() => update(s => { resumeCycle(s) })}>{t('Go on with the cycle')}</Button></div>}
+      <Button size="sm" variant="tinted" icon="play" onClick={() => goOnCycle()}>{t('Go on with the cycle')}</Button></div>}
     {waits && <p className="wod-note"><Icon name="info" /><span>{t('Last week is done. The next one starts on Monday or when you say.')} <Button size="sm" variant="tinted" onClick={() => update(s => { startWeekNow(s) })}>{t('Start the next week now')}</Button></span></p>}
     {(c.ease || 0) > 0 && <p className="wod-note"><Icon name="info" /><span>{t('Softer week after your break: {0}% less load and volume.', c.ease)}</span></p>}
     <WodAsks />

@@ -241,4 +241,7 @@ Gym visual y solo pueden ir en una versión **no comercial**, a 180 px y con su 
 - **Crear plan** (`components/CreatePlan.jsx`): una sola lista, la misma en Inicio, Empezar y Plan. Lo nuevo se añade ahí.
 - **Plan**: el otro botón solo comparte, imprime e importa. Con un ciclo en marcha la semana es suya (`isOurs`) y se
   cambia desde su página, sin «Usar esta rotación».
+- **Mis planes** (`/plan/programmes`, antes «Programas»; `components/PlanNow.jsx`): el plan en marcha, los que están en espera y los
+  programas ya hechos. Solo hay un plan activo: `stepAside` pausa el ciclo y devuelve el plan que tenía guardado, `goOnCycle`
+  pregunta antes de seguir con él. Un programa que sustituye a otro programa lo termina, no lo pausa (así es openGym).
 - **Progreso → Más**: «WOD: mi evolución», si se ha usado la parte WOD. **Ajustes**: «Mi perfil WOD» junto a Equipo.
