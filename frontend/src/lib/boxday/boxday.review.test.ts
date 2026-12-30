@@ -12,7 +12,7 @@ const draft = (text: string, res: Record<number, Result> = {}): Draft => ({ ...e
 const DONE = { 0: { done: true, sec: 300 } }
 const part = (text: string) => readBoxText(text).parts[0]!
 /** What the history gets: { id: ["43x21", ...] }. */
-const sets = (text: string, res?: Record<number, Result>) => Object.fromEntries(buildBoxWorkout(S, draft(text, res), { name: 'Box', d: '2026-01-10', min: 60 }).workout.entries.map(e => [e.id, e.sets.map(s => `${s.w}x${s.r}`)]))
+const sets = (text: string, res?: Record<number, Result>) => Object.fromEntries(buildBoxWorkout(S, draft(text, res), { name: 'Box', d: '2026-01-10', min: 60 }).workout.entries.map(e => [e.id, e.sets.map(s => (s.m ? `${s.m} m` : `${s.w}x${s.r}`))]))
 const missing = (text: string, res: Record<number, Result> = {}) => { const { parts } = readBoxText(text); return missingIn(parts, parts.map((p, i) => linesOf(S, p, i, draft(text, res))), res) }
 
 describe('a figure on a line of its own', () => {
@@ -50,7 +50,7 @@ describe('reps round by round on every line', () => {
     const t = 'WOD: For time\n21-15-9 Thrusters (43/30)\n10 Pull ups\n400 m run'
     expect(part(t)).toMatchObject({ mixed: true, clock: { mode: 'fortime', rounds: 1, cap: 0 } })
     // Every figure that is written, once.
-    expect(sets(t, DONE)).toEqual({ 3305: ['43x21', '43x15', '43x9'], '0652': ['0x10'] })
+    expect(sets(t, DONE)).toEqual({ 3305: ['43x21', '43x15', '43x9'], '0652': ['0x10'], '0685': ['400 m'] })
     expect(part('WOD: For time\n21-15-9 Thrusters\n400 m run').mixed).toBe(true)
     expect(part('WOD:\n21-15-9 Thrusters\n400 m run').mixed).toBe(true)
     expect(part('WOD: For time\n21-15-9 Thrusters\n10-8-6-4 Pull ups').mixed).toBe(true)
@@ -58,7 +58,7 @@ describe('reps round by round on every line', () => {
   it('need no look once the rounds are written', () => {
     const t = 'WOD: 3 rounds for time\n21-15-9 Thrusters (43/30)\n10 Pull ups\n400 m run'
     expect(part(t).mixed).toBeUndefined()
-    expect(sets(t, DONE)).toEqual({ 3305: ['43x21', '43x15', '43x9'], '0652': ['0x10', '0x10', '0x10'] })
+    expect(sets(t, DONE)).toEqual({ 3305: ['43x21', '43x15', '43x9'], '0652': ['0x10', '0x10', '0x10'], '0685': ['400 m', '400 m', '400 m'] })
   })
 })
 

@@ -182,6 +182,17 @@ const isHeight = (name: string, w: [number, number]): boolean => {
   return /\bstep[\s-]?(?:ups?|overs?)\b|\bbox\b.*\bover\b|subida/i.test(name) && Math.min(...w) >= 40
 }
 
+/** The ways a board writes a distance, as the one the reader knows: "1 mile", "5k run", "400 metres". */
+const metres = (s: string): string => s
+  .replace(new RegExp(String.raw`\b(${D})\s*(?:millas?|miles?)\b`, 'gi'), (_, x: string) => Math.round(num(x) * 1609) + ' m')
+  .replace(/^(\s*\d+(?:[.,]\d+)?)\s*k(?=\s*$|\s+(?:run|row|bike|ski|carrera|remo|bici)\b)/i, '$1 km')
+  .replace(/(\d)\s*(?:mtrs?|metro|met(?:re|er)s?)\b\.?/gi, '$1 m')
+/** "400 m", "4 x 400 m" and no more: on a board that is a run. A short one is part of what comes next. */
+const BARE = new RegExp(String.raw`^(?:\d+\s*x\s*)?(${D})(?:\s*/\s*${D})?\s*(km|mts?|metros|m)\.?$`, 'i')
+const isRun = (s: string): boolean => { const m = BARE.exec(s.trim()); return !!m && (/km/i.test(m[2]!) || num(m[1]!) >= 100) }
+/** "Run 400 m", "Shuttle run 10 x 10 m": the figure comes last. */
+const LAST = new RegExp(String.raw`^([^\d].*?[a-zñ]\W*)\s((?:\d+\s*x\s*)?${D}(?:\s*/\s*${D})?\s*(?:km|mts?|metros|m))\s*(\**)$`, 'i')
+
 const MAX = /^m[aá]x(?:im[oa]s?)?\b\.?\s*(?:(?:reps?|repeticiones)\b)?\s*(?:(?:of|de)\b)?\s*/i
 function readOpt(src: string): Opt {
   let s = src.trim()
@@ -199,6 +210,7 @@ function readOpt(src: string): Opt {
   const unit = (x: string | undefined, f = 1): void => { const u = UNIT[(x || '').toLowerCase().replace('í', 'i')]; if (!u) return; o.unit = u; if (o.n && (x || '').toLowerCase() === 'km') o.n = [o.n[0] * 1000 * f, o.n[1] * 1000 * f] }
   const maxOf = (): boolean => { if (!eat(MAX)) return false; o.max = true; const u = eat(/^(cals?|calor[ií]as|calories|mts?|m|metros|meters)\b\.?\s*(?=\S)/i); if (u) unit(u[1]); return true }
   let m: RegExpExecArray | null
+  if (!MAX.test(s) && (m = LAST.exec(s))) s = m[2] + ' ' + m[1] + m[3]
   if (maxOf()) { /* "Max cal row": in the text only */ }
   else if ((m = eat(/^(\d+(?:\s*-\s*\d+){2,})\s+(?=[a-zñ])/i))) { o.seq = m[1]!.split('-').map(Number); o.unit = 'reps' }
   else if ((m = eat(/^(\d+)\s*″\s*-\s*(\d+)\s*″/))) { o.n = pair(m[1]!); o.unit = 'sec' }
@@ -268,7 +280,8 @@ export function readMoves(line: string): Move[] {
   const out: Move[] = []
   for (const piece of split(s, '+')) {
     const rest = REMAINING.test(piece)
-    const x = tools(piece.replace(REMAINING, ''))
+    const said = metres(tools(piece.replace(REMAINING, '')))
+    const x = isRun(said) ? said + ' Run' : said
     if (new RegExp(String.raw`^${D}\s*(?:m|mts?|metros|cals?|′|″)?$`, 'i').test(x)) { more = readOpt(x + ' x'); continue }
     const opts: Opt[] = split(x, '/').map(readOpt).filter(o => /[a-zñ]/i.test(o.name))
     const first = opts[0]

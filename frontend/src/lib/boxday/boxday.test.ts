@@ -125,7 +125,7 @@ describe('saving', () => {
   })
   it('takes the second figure when that is theirs', () => {
     const k = key(THREE_AMRAPS, /Wall Balls/)
-    expect(buildBoxWorkout(S(), draft(THREE_AMRAPS, { which: 1, edits: { [k]: { reps: '40' } } }), save).workout.entries[0]!.sets[0]!.w).toBe(6)
+    expect(buildBoxWorkout(S(), draft(THREE_AMRAPS, { which: 1, edits: { [k]: { reps: '40' } } }), save).workout.entries.find(e => e.sets[0]!.r === 40)!.sets[0]!.w).toBe(6)
   })
   it('puts a weight a set on strength, and one bar on a complex', () => {
     const w = buildBoxWorkout(S(), draft(ROUNDS, { edits: { [key(ROUNDS, /Front Squat/)]: { kg: '60 65 70' } } }), save).workout
@@ -152,7 +152,8 @@ describe('saving', () => {
     const w = buildBoxWorkout(S(), draft(CHIPPER, { res: { [p]: { sec: 450 } }, edits: { [k]: { off: true } } }), save).workout
     expect(reps(w, '1160')).toBe(50) // both burpee lines, one exercise; the warm-up's five are not there
     expect(reps(w, '10044')).toBe(20)
-    expect(w.entries.some(e => e.id === '0685')).toBe(false)
+    // 30 shuttle runs of 7,5 m
+    expect(w.entries.filter(e => e.id === '0685').map(e => e.sets.map(s => s.m))).toEqual([[225]])
   })
   it('remembers the option and the exercise picked, and offers them next time', () => {
     const k = key(DAYS12, /BMU/), g = key(DAYS12, /Ground To Overhead/)

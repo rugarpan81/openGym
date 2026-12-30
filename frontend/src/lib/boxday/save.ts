@@ -1,7 +1,7 @@
 // What was done of a box's session (read.ts), turned into a workout of the history.
 //
 // NOTHING IS MADE UP. Only sets whose reps are known are logged: a "max" nobody counted, an AMRAP
-// without its rounds or a row in metres stays in the text, which is kept whole on the workout
+// without its rounds or a row in calories stays in the text, which is kept whole on the workout
 // (`w.box`) with the results. The text lives there and not in S.wod because S.wod is merged between
 // devices as a single value, and a workout is merged on its own.
 //
@@ -46,13 +46,13 @@ type BoxWorkout = Workout & { box?: BoxRecord }
 const LB = 2.2046226
 const round1 = (n: number): number => Math.round(n * 10) / 10
 /** "60 65 70", "62,5" or "60,65,70": the figures in it. */
-export function figures(s: string | undefined): number[] {
+export function figures(s: string | undefined, most = 2000): number[] {
   const x = String(s || '').trim()
   if (!x) return []
   const listed = (x.match(/\d,\d/g) || []).length > 1 && !/\s/.test(x)
-  return x.replace(listed ? /,/g : /,(?=\s|$)/g, ' ').replace(/,/g, '.').split(/[^\d.]+/).map(Number).filter(n => Number.isFinite(n) && n >= 0 && n <= 2000)
+  return x.replace(listed ? /,/g : /,(?=\s|$)/g, ' ').replace(/,/g, '.').split(/[^\d.]+/).map(Number).filter(n => Number.isFinite(n) && n >= 0 && n <= most)
 }
-const wholes = (s: string | undefined): number[] => figures(s).map(Math.round).filter(n => n >= 1 && n <= 1000)
+const wholes = (s: string | undefined, most: number): number[] => figures(s, most).map(Math.round).filter(n => n >= 1 && n <= most)
 
 /** The choices made the last times: the newest one of each line, and which figure of "60/40" is theirs. */
 export function recall(S: LogProfile): { which: 0 | 1; picks: BoxRecord['picks'] } {
@@ -77,7 +77,7 @@ export interface Line {
   /** The reps were typed, and are all there were. */
   typed: boolean
   off: boolean
-  /** Reps that can go to the history (not metres, calories or minutes). */
+  /** Reps, metres or a hold: what can go to the history (not calories or minutes). */
   counts: boolean
   /** Every row this line leaves in the history. */
   rows: SetRow[]
@@ -107,10 +107,10 @@ export function linesOf(S: LogProfile, part: Part, p: number, draft: Draft, mem 
       let kg = typedKg.length ? typedKg : said > 0 ? [said] : []
       // A complex is done with one bar: its first weight is the others' too.
       if (!kg.length && move.plus && lead?.kg.length && id && lead.id && gearOf(id) === gearOf(lead.id)) kg = lead.kg
-      const typedReps = wholes(e.reps)
+      const typedReps = wholes(e.reps, opt.unit === 'm' ? 100000 : 1000)
       const n = opt.range ? opt.range[0] : opt.n?.[draft.which]
       const holds = opt.unit === 'sec' && !!id && isHold(id)
-      const counts = !!id && (opt.unit === undefined || opt.unit === 'reps' || holds)
+      const counts = !!id && (opt.unit === undefined || opt.unit === 'reps' || opt.unit === 'm' || holds)
       const line: Line = {
         key, move, opt, at, id, near: !own && !!hit.near, others: own || hit.id ? [] : hit.others || [], kg,
         reps: typedReps.length ? typedReps : opt.seq ? opt.seq : n && !opt.max ? [Math.round(n)] : [], typed: typedReps.length > 0,
@@ -126,7 +126,7 @@ export function linesOf(S: LogProfile, part: Part, p: number, draft: Draft, mem 
 
 const row = (l: Line, n: number, i: number): SetRow => {
   const w = l.kg.length ? l.kg[Math.min(i, l.kg.length - 1)]! : 0
-  return l.opt.unit === 'sec' ? { sec: n, w, done: true } : { w, r: n, done: true }
+  return l.opt.unit === 'sec' ? { sec: n, w, done: true } : l.opt.unit === 'm' ? { m: n, w, done: true } : { w, r: n, done: true }
 }
 /** AMRAPs in the part: the blocks in turn, as many times as it says. */
 export const scoresIn = (part: Part): number => (part.clock.mode === 'amrap' ? part.clock.sets * Math.max(1, part.blocks.length) : 1)
@@ -136,7 +136,11 @@ export const roundsOf = (c: Clock): number => (c.mode === 'fortime' ? c.ladder |
 
 function fill(part: Part, blocks: Line[][], res: Result): void {
   const c = part.clock
-  const put = (l: Line, n: number): void => { if (n > 0) l.rows.push(row(l, n, l.rows.length)) }
+  const put = (l: Line, n: number): void => {
+    // "4 x 400 m" are four runs; "16 x 7,5 m", one shuttle of 120.
+    const each = l.opt.unit === 'm' && !l.typed && (l.opt.each || 0) >= 100 ? l.opt.each! : n
+    for (let left = n; left > 0; left -= each) l.rows.push(row(l, Math.min(each, left), l.rows.length))
+  }
   // Reps typed one by one are the sets there were; one figure is every round's.
   const each = (l: Line, asked: number): void => {
     // More weights than sets: a set for each ("to find 3RM": 80 90 100).
@@ -156,10 +160,13 @@ function fill(part: Part, blocks: Line[][], res: Result): void {
     const rounds = Math.max(0, Math.min(most, Math.floor(s?.rounds || 0)))
     let extra = Math.max(0, Math.floor(s?.extra || 0))
     for (let r = 0; r < rounds; r++) for (const [l, n] of round(block, r)) put(l, n)
-    // Left-over reps go down the list; metres and calories on the way are not reps.
+    // Left-over reps go down the list. Metres are not reps, but those before a rep that was done were run.
+    let way: [Line, number][] = []
     for (const [l, n] of rounds < most ? round(block, rounds) : []) {
+      if (l.opt.unit === 'm') way.push([l, n])
       if (l.off || (l.opt.unit && l.opt.unit !== 'reps')) continue
       const did = Math.min(extra, n)
+      if (did > 0) { way.forEach(([x, m]) => put(x, m)); way = [] }
       put(l, did)
       extra -= did
       if (extra <= 0) break
@@ -181,7 +188,7 @@ function fill(part: Part, blocks: Line[][], res: Result): void {
   // Not done, or nothing the history can hold. Fifty sets is what an exercise takes there.
   for (const l of blocks.flat()) {
     if (l.off || !l.counts) l.rows = []
-    while (l.rows.length > 50) l.rows = l.rows.flatMap((x, i, a) => (i % 2 ? [] : [a[i + 1] && a[i + 1]!.w === x.w && x.r ? { ...x, r: x.r + (a[i + 1]!.r || 0) } : x]))
+    while (l.rows.length > 50) l.rows = l.rows.flatMap((x, i, a) => (i % 2 ? [] : [a[i + 1] && a[i + 1]!.w === x.w && (x.r || x.m) ? { ...x, ...(x.m ? { m: x.m + (a[i + 1]!.m || 0) } : { r: x.r! + (a[i + 1]!.r || 0) }) } : x]))
   }
 }
 
@@ -210,7 +217,7 @@ export function buildBoxWorkout(S: LogProfile, draft: Draft, { name, d, min, now
     const mine = new Map<string, (typeof entries)[number]>()
     for (const l of lines) {
       if (!l.id || !l.rows.length) continue
-      const mode = l.opt.unit === 'sec' ? 'time' : 'reps'
+      const mode = l.opt.unit === 'sec' ? 'time' : l.opt.unit === 'm' ? 'distance' : 'reps'
       const had = mine.get(l.id + mode)
       if (had) { had.sets.push(...l.rows); continue }
       // Only strength work moves the next session's targets; a WOD is done tired and light.

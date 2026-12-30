@@ -236,7 +236,7 @@ const ROWS: Row[] = [
   [/\b(dbs?|kbs?|dumbbell|kettlebell|unilateral|barbell)\b.*\brow\b/, '0027', { db: '0293', kb: '6156' }],
   [/sprint(?!.*machine)/, '0685'],
   [/\brow(ing|er)?\b|\bremo\b/, '1161'],
-  [/\b(run|running|carrera|correr)\b/, '0685'],
+  [/\b(run|running|jog|jogging|carreras?|correr|corriendo|trote|trotar)\b/, '0685'],
   [/^(squats?|sentadillas?)$/, '3948'],
   [/squats?|sentadillas?/, '3948', { near: true }],
 ]

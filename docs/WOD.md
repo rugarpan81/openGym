@@ -106,6 +106,9 @@ resultado. Todo con reglas y sin conexión.
     ella, solo los avisos del teléfono.
 - "Pegar y leer" (`paste.ts`) usa en Android un complemento propio, `PasteTextPlugin.java`: la vista web
   no deja leer el portapapeles.
+- **Metros** (carrera, remo, bici, arrastres): van al historial con el modo `distance` de openGym (`{ m, w }`), sin
+  inventar tiempos. «400 m» a secas es carrera. En una ronda a medias cuentan los metros que van antes de una
+  repetición hecha. Las calorías siguen solo en el texto.
 - La nota sin guardar vive solo en el dispositivo (`gym_box_draft`).
 - `boxday.styles.test.ts` recoge las formas de escribir vistas en dos años de sesiones de un box, con
   líneas inventadas. Los textos reales no van en el repositorio. Mejor dejar un nombre sin ejercicio

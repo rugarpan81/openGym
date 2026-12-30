@@ -6,7 +6,7 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { exerciseNameText, fmtNum, todayISO } from '../lib/format.ts'
-import { exOr } from '../lib/exercises.ts'
+import { exOr, isCardio } from '../lib/exercises.ts'
 import { appendLoggedWorkout, findDuplicate } from '../lib/log-workout.ts'
 import { MAX_DURATION_MIN } from '../lib/workout-date.ts'
 import { readBoxText, TEXT_MAX } from '../lib/boxday/read.ts'
@@ -41,7 +41,7 @@ function Line({ l, part, unit, which, edit }) {
     items: [
       ...l.others.map(id => ({ icon: 'check', label: exName(id), onClick: () => edit({ id, opt: l.at }) })),
       { icon: 'magnifier', label: l.id ? t('Change exercise') : t('Pick from the library'), onClick: pickEx },
-      useful(part.kind) && l.counts && !askReps && { icon: 'pencil', label: t('Change the reps'), onClick: () => edit({ reps: l.reps.join(' ') }) },
+      useful(part.kind) && l.counts && !askReps && { icon: 'pencil', label: opt.unit === 'm' ? t('Change the metres') : t('Change the reps'), onClick: () => edit({ reps: l.reps.join(' ') }) },
       useful(part.kind) && { icon: l.off ? 'check' : 'xmark', label: l.off ? t('I did it') : t('I did not do it'), onClick: () => edit({ off: !l.off }) },
     ],
   })
@@ -50,7 +50,7 @@ function Line({ l, part, unit, which, edit }) {
   // Done between two: only they know how many were theirs.
   const shared = move.notes.some(n => /share|compart|parej|partner/i.test(n))
   // A complex shares its first weight, so it is asked once.
-  const askKg = useful(part.kind) && !l.off && l.counts && opt.unit !== 'sec' && !move.plus && (strength || opt.w || isLoaded(l.id))
+  const askKg = useful(part.kind) && !l.off && l.counts && opt.unit !== 'sec' && !move.plus && ((strength && !isCardio(l.id)) || opt.w || isLoaded(l.id))
   const askReps = useful(part.kind) && !l.off && l.counts && (opt.max || opt.range || strength || shared || typed.reps != null)
   const dose = doseText(opt, which)
   return <div className={'bday-line' + (l.off ? ' off' : '')} data-box-line={l.id || 'none'}>
@@ -65,8 +65,8 @@ function Line({ l, part, unit, which, edit }) {
     {(askKg || askReps) && <div className="bday-in">
       {askKg && <label>{strength ? t('{0} per set', unit) : unit}
         <TextField inputMode="text" autoComplete="off" value={typed.kg ?? l.kg.map(n => fmtNum(n)).join(' ')} placeholder={strength ? t('e.g. {0}', '60 65 70') : '0'} onChange={e => edit({ kg: e.target.value.slice(0, 80) })} /></label>}
-      {askReps && <label>{opt.max ? t('Reps you got') : t('Reps per set')}
-        <TextField inputMode="text" autoComplete="off" value={typed.reps ?? l.reps.join(' ')} placeholder={t('e.g. {0}', '12 10 9')} onChange={e => edit({ reps: e.target.value.slice(0, 80) })} /></label>}
+      {askReps && <label>{opt.unit === 'm' ? t('Metres') : opt.max ? t('Reps you got') : t('Reps per set')}
+        <TextField inputMode="text" autoComplete="off" value={typed.reps ?? l.reps.join(' ')} placeholder={t('e.g. {0}', opt.unit === 'm' ? '400 400' : '12 10 9')} onChange={e => edit({ reps: e.target.value.slice(0, 80) })} /></label>}
     </div>}
   </div>
 }
@@ -204,7 +204,7 @@ export default function BoxDay() {
         {useful(part.kind) && <Ask part={part} lines={lines} res={draft.res[p] || {}} set={x => setRes(p, x)} />}
       </Section>
     })}
-    <Section title={t('When')} footer={t('Your sets, reps and weights go to your history. What nobody counted stays in the text, which is always kept.')}>
+    <Section title={t('When')} footer={t('Your sets, reps, metres and weights go to your history. What nobody counted stays in the text, which is always kept.')}>
       <Row icon="calendar" title={t('Date')}><DateField compact value={date} max={today} onChange={d => put({ d })} label={t('Date')} /></Row>
       <div className="wod-pad"><Stepper label={t('Duration')} unit={t('min')} value={min} step={5} min={0} decimal={false} onChange={v => put({ min: Math.round(v) })} /></div>
     </Section>
