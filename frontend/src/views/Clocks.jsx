@@ -46,7 +46,7 @@ export default function Clocks() {
     <Section title={nameOf(kind)} footer={whatOf(kind)}>
       {!on && FIELDS[kind].filter(f => !f.needs || values[f.needs] > 1).map(f => <Row key={f.id} title={t(f.label)}>
         <Stepper value={values[f.id]} min={f.min} max={f.max} step={f.step} decimal={false} display={f.clock ? fmtClock(values[f.id]) : undefined} ariaLabel={t(f.label)} onChange={v => set(f.id, v)} /></Row>)}
-      <Row title={clockText(part.clock, part.blocks.length)} value={total ? t('{0} in all', fmtClock(total)) : null} />
+      {(on || kind !== 'countdown') && <Row title={kind === 'countdown' ? t('Time') : clockText(part.clock, part.blocks.length)} value={total ? t('{0} in all', fmtClock(total)) : null} />}
     </Section>
     <div className="wod-acts"><Button variant="primary" icon="stopwatch" onClick={() => (on ? clock.setOpen(true) : start())}>{on ? t('Back to the clock') : t('Start the clock')}</Button>
       {on && <Button onClick={clock.clear}>{t('Stop the clock')}</Button>}</div>

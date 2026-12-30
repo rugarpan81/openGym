@@ -12,6 +12,7 @@ import EmptyState from '../components/EmptyState.jsx'
 import { AsideRow, CycleCard, cycleRuns, insteadOfCycle } from '../components/PlanNow.jsx'
 import { createPlanSheet } from '../components/CreatePlan.jsx'
 import { Head } from '../components/wod/parts.jsx'
+import { MixedRow } from '../components/wod/Mixed.jsx'
 import { asideOf, wodOf } from '../lib/wod/cycle.ts'
 import { Button, NumberField, Row, Section, Stepper, Switch } from '../components/ui.jsx'
 import { effortOf, modeOf, isBw } from '../lib/history.ts'
@@ -54,10 +55,13 @@ function scheduleSummary(S, p) {
     .map(d => `${t(DAYS[d])} ${p.days[d].map(name).filter(Boolean).join(' + ')}`).join(' · ')
 }
 
+// Your own schedule: with a cycle or a mixed week on, it is the one put aside.
+const ownSchedule = S => ({ ...S, ...(asideOf(S) && { ...asideOf(S), queue: null }) })
+
 function confirmStart(p) {
   const { S } = useStore.getState()
   const now = programmeStatus(S)
-  const first = cycleRuns(S) ? t('Your WOD cycle is paused and waits for you. Everything you logged stays.')
+  const first = cycleRuns(S) && !wodOf(S).mix ? t('Your WOD cycle is paused and waits for you. Everything you logged stays.')
     : now && !now.done ? t('“{0}” ends here. Its routines and everything you logged stay.', now.programme.name || t('Programme')) : ''
   confirmSheet({
     title: t('Start “{0}”?', p.name || t('Programme')),
@@ -119,8 +123,7 @@ export default function Programmes() {
   const runningId = programmeStatus(S)?.programme.id
 
   const create = () => {
-    // With a cycle on, your own schedule is the one it put aside.
-    const p = newProgramme({ ...S, ...(asideOf(S) && { ...asideOf(S), queue: null }) }, t('My programme'), 4)
+    const p = newProgramme(ownSchedule(S), t('My programme'), 4)
     update(s => { saveProgramme(s, p) })
     nav('/plan/prog/' + p.id)
   }
@@ -136,11 +139,12 @@ export default function Programmes() {
   }
 
   return <div className="narrow">
-    <Head title={t('My plans')} sub={t('You follow one at a time.')} back="/plan" />
+    <Head title={t('My plans')} sub={wodOf(S).mix ? t('Mixed week: both plans at once.') : t('You follow one at a time.')} back="/plan" />
     {cycleRuns(S) && <CycleCard />}
     <RunningCard S={S} nav={nav} />
     {wodOf(S).cycle?.paused && <CycleCard />}
-    {asideOf(S) && <Section title={t('On hold')}><AsideRow /></Section>}
+    {asideOf(S) && !wodOf(S).mix && <Section title={t('On hold')}><AsideRow /></Section>}
+    <MixedRow />
     <Button variant="tinted" icon="plus" onClick={createPlanSheet}>{t('Create plan')}</Button>
     <Section title={t('Your programmes')} footer={t('Weight routines that repeat for some weeks, a little harder each week. A gym plan is one of these.')}>
       {list.length ? list.map(p => <Row key={p.id} icon="calendar" title={p.name || t('Programme')} accessory="chevron"
@@ -275,7 +279,7 @@ export function ProgrammeEdit() {
       <Row icon={p.sequence ? 'swap' : 'calendar'} title={p.sequence ? t('Rotation') : t('Schedule')}
         subtitle={summary || t('No schedule yet. Put routines on your week or in a loop in Plan, then take it over here.')} />
       <Row icon="download" title={t('Use my current plan')} subtitle={t('The schedule in your plan right now becomes this programme’s.')}
-        onClick={() => edit(cur => { const { days, sequence, ...rest } = cur; return { ...rest, ...currentSchedule(S) } })} />
+        onClick={() => edit(cur => { const { days, sequence, ...rest } = cur; return { ...rest, ...currentSchedule(ownSchedule(S)) } })} />
     </div>
     <Section title={t('Weeks')} footer={t('The week is the calendar week: week 1 is the one you start in. A pause holds it.')}>
       {p.weeks.map((w, i) => <Row key={i} title={t('Week {0}', i + 1)} subtitle={weekSummary(w, S)} accessory="chevron"

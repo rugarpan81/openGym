@@ -35,6 +35,7 @@ import {
 import { isOn } from '../lib/modules.js'
 import { createPlanSheet, newRoutine } from '../components/CreatePlan.jsx'
 import { isOurs, wodOf } from '../lib/wod/cycle.ts'
+import { MixedRow } from '../components/wod/Mixed.jsx'
 import { goalName } from '../lib/wod/names.ts'
 import { groupRoutines, folderOpen, setFolderOpen } from '../lib/routine-folders.js'
 import { isFavRoutine } from '../lib/routine-favs.js'
@@ -190,7 +191,7 @@ export default function Plan() {
     {/* With the Coach's button too, the buttons take a line of their own on a phone. */}
     <div className="hdr" style={showCoach ? { flexWrap: 'wrap' } : undefined}>
       <SeasonDeco spot="header-bats" />
-      <div><h1>{t('Plan')}</h1><div className="sub">{cycle && isOurs(S, cycle) ? t('Your WOD cycle') : mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</div></div>
+      <div><h1>{t('Plan')}</h1><div className="sub">{wodOf(S).mix ? t('Mixed week') : cycle && isOurs(S, cycle) ? t('Your WOD cycle') : mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</div></div>
       <div className="hdr-actions" style={showCoach ? { flex: '0 1 auto', flexWrap: 'wrap' } : undefined}>
         {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
         <Button size="sm" variant="tinted" icon="plus" onClick={createPlanSheet}>{t('Create plan')}</Button>
@@ -208,6 +209,8 @@ export default function Plan() {
     </button>}
     {view === 'routines'
       ? <Routines S={S} update={update} nav={nav} />
+      // Its days are chosen one by one: a weekday or a loop set here would be taken for a new gym plan.
+      : wodOf(S).mix ? <MixedRow />
       : <Schedule S={S} update={update} nav={nav} mode={mode} />}
   </div>
 }

@@ -34,11 +34,13 @@ import { recoveryDays } from '../lib/recovery-sessions.js'
 import { weighInAt } from '../lib/bodyweight.js'
 import WeightRate from '../components/WeightRate.jsx'
 import WodCard from '../components/wod/WodCard.jsx'
+import MixedCard, { mixDaySheet } from '../components/wod/Mixed.jsx'
 import BoxLink from '../components/boxday/BoxLink.jsx'
 import GymCard from '../components/gym/GymCard.jsx'
 import { isOurs, openSlots, slotOfRoutine, wodOf } from '../lib/wod/cycle.ts'
 import { programmeChip } from '../lib/programmes.js'
 import { SeasonDeco } from '../components/Seasonal.jsx'
+import { isBoxDay } from '../lib/wod/mixed.ts'
 import { WrappedHomeCard } from '../components/WrappedEntry.jsx'
 import { DeloadCard } from '../components/DeloadCard.jsx'
 import RecoveryHint from '../components/RecoveryHint.jsx'
@@ -94,6 +96,7 @@ export default function Home() {
   const queueIds = queueOf(S)?.ids || []
   const coveredToday = id => !queueIds.includes(id) && loggedToday.some(w => (Array.isArray(w.routineIds) ? w.routineIds : [w.routineId]).includes(id))
   const doneToday = (todayRoutines.every(r => coveredToday(r.id)) && loggedToday.at(-1)) || null
+  const { mix } = wodOf(S)
   const strip = []
   for (let i = 0; i < 7; i++) {
     const d = new Date(wkStart); d.setDate(wkStart.getDate() + i)
@@ -101,8 +104,8 @@ export default function Home() {
     const eff = effectiveRoutineIds(S, iso).length > 0, ovr = S.dayPlan[iso] !== undefined, done = doneDays.has(iso)
     // A day off with a note (#261) reads as excused, not as a plan that went by.
     // Activities (blue) and recovery sessions (teal) match the month calendar (sheets.jsx).
-    const dot = done ? ' done' : dayNoteOf(S, iso) ? ' noted' : actDays.has(iso) ? ' sport' : recDays.has(iso) ? ' recov' : ovr && eff ? ' ovr' : eff ? ' plan' : ''
-    strip.push(<div key={i} className={'wday' + (iso === todayISO() ? ' today' : '')} {...tappable(() => dayOverrideSheet(iso))}>
+    const dot = done ? ' done' : dayNoteOf(S, iso) ? ' noted' : actDays.has(iso) ? ' sport' : recDays.has(iso) ? ' recov' : ovr && eff ? ' ovr' : eff || (mix && iso >= todayISO() && isBoxDay(mix, iso)) ? ' plan' : ''
+    strip.push(<div key={i} className={'wday' + (iso === todayISO() ? ' today' : '')} {...tappable(() => (mix && iso >= todayISO() ? mixDaySheet(iso) : dayOverrideSheet(iso)))}>
       <div className="lbl">{t(DAYS[d.getDay()])}</div><div className="num">{d.getDate()}</div><div className={'dot' + dot} /></div>)
   }
   const wkEnd = new Date(wkStart); wkEnd.setDate(wkStart.getDate() + 6)
@@ -179,6 +182,7 @@ export default function Home() {
     </div>
     <TrainerNotice />
     <WodCard />
+    <MixedCard />
     <GymCard />
     {!S.routines.length && !S.active && (
       <div className="card">
@@ -242,7 +246,7 @@ export default function Home() {
             </div>
           </div>
           <span className="tag today-done-tag">{t('Done')}</span>
-        </div>) : <div className="today-row" data-tour="today" {...tappable(onToday)}>
+        </div>) : mix && !S.active && !doneToday && !routine && todayOvr === false ? null /* asked on the card above */ : <div className="today-row" data-tour="today" {...tappable(onToday)}>
         <div className="row" style={{ gap: 9, minWidth: 0 }}>
           <span className="lrow-i" style={{ background: S.active ? 'var(--orange)' : doneToday ? 'var(--surface-3)' : routine ? 'var(--acc)' : 'var(--surface-3)',
             // the rest day's moon on the grey square: white on #e3e3e8 vanished in the light theme

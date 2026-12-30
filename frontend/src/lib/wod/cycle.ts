@@ -28,7 +28,7 @@ import { sessionRoutine, realDose } from './routine.ts'
 import { NO_ADAPT, adaptOf, lightWeekSooner } from './adapt.ts'
 import type { Adapt } from './adapt.ts'
 import { BENCH, TEST_ID, benchWod, canDo, entriesOf, weightOf } from './bench.ts'
-import type { Athlete, Cycle, Feel, Goal, Kit, LogRow, PastCycle, Prefs, Session, Setup, Wod, WodDoc, WodState } from './types.ts'
+import type { Athlete, Cycle, Feel, Goal, Kit, LogRow, Mix, MixGym, PastCycle, Prefs, Session, Setup, Wod, WodDoc, WodState } from './types.ts'
 
 const clone = <T>(v: T): T => (v == null ? v : JSON.parse(JSON.stringify(v)) as T)
 const LOG_MAX = 80
@@ -39,6 +39,16 @@ export const DEFAULT_ATHLETE: Athlete = { level: 'beginner', skills: {}, avoid: 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
 const range = (v: unknown, lo: number, hi: number, d: number): number => (Number.isFinite(Number(v)) && v != null ? Math.max(lo, Math.min(hi, Math.round(Number(v)))) : d)
 
+function mixOf(v: unknown): Mix | null {
+  const m = obj(v) as Partial<Mix>
+  if (!Array.isArray(m.box)) return null
+  const g = obj(m.gym) as Partial<MixGym>
+  const list = Array.isArray(g.list) ? g.list.filter(x => Array.isArray(x) && x.length) : []
+  return {
+    box: m.box, days: obj(m.days) as Mix['days'], cycle: m.cycle === true, saved: m.saved ?? null,
+    gym: list.length ? { list, at: range(g.at, 0, list.length - 1, 0), since: Number(g.since) || 0, week: range(g.week, 1, 99, 1), key: g.key ?? null } : null,
+  }
+}
 /** S.wod read whole: every part that is missing or malformed at its default. Never writes. */
 export function wodOf(S: WodDoc | null | undefined): WodState {
   const w = obj(S?.wod) as Partial<WodState>
@@ -59,6 +69,7 @@ export function wodOf(S: WodDoc | null | undefined): WodState {
     },
     ...(w.last ? { last: w.last } : {}),
     cycle: c && typeof c === 'object' && Array.isArray(c.plan) && c.plan[c.w] ? c : null,
+    mix: mixOf(w.mix),
     past: Array.isArray(w.past) ? w.past : [],
     feels: obj(w.feels) as Record<string, Feel>,
     tests: obj(w.tests) as Record<string, string>,
@@ -89,9 +100,9 @@ export const cycleCtx = (S: WodDoc, w: WodState, kit: Kit, today: ISODate = toda
 export const hasStrength = (s: Session | undefined): boolean => !!s?.strength
 
 const log = (c: Cycle, row: Omit<LogRow, 'w'> & { w?: number }): void => { c.log = [...c.log, { w: c.w, ...row }].slice(-LOG_MAX) }
-const addDays = (iso: ISODate, n: number): ISODate => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+export const addDays = (iso: ISODate, n: number): ISODate => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const daysBetween = (a: ISODate, b: ISODate): number => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000)
-const ridsOf = (w: Workout): unknown[] => (Array.isArray(w.routineIds) ? w.routineIds : w.routineId ? [w.routineId] : [])
+export const ridsOf = (w: Workout): unknown[] => (Array.isArray(w.routineIds) ? w.routineIds : w.routineId ? [w.routineId] : [])
 
 /* ---------- the benchmarks ---------- */
 
@@ -170,6 +181,8 @@ export function writeWeek(s: WodDoc, today: ISODate = todayISO(), startsOn?: ISO
   s.routines = [...others, ...mine.values()]
   // Paused: the sessions are kept up to date, and Home has none of them.
   if (c.paused) return
+  // In a mixed week each day is chosen (mixed.ts): nothing waits on Home.
+  if (w.mix) { if (isOurs(s, c)) s.queue = null; return }
   const q = s.queue as (State['queue'] & { wod?: string }) | null | undefined
   s.queue = {
     ids: [...mine.keys()], since: c.since, label: t('WOD, week {0} of {1}', c.w + 1, c.weeks), wod: c.id,
@@ -193,9 +206,9 @@ export function draftCycle(w: WodState, ask: { goal: Goal; weeks: number; days: 
 }
 
 /** Whether there is a plan of your own beside the cycle. */
-const ownPlan = (s: WodDoc): boolean => Object.values(s.week || {}).some(x => (x || []).length) || !!s.rotation || !!queueOf(s)
+export const ownPlan = (s: WodDoc): boolean => Object.values(s.week || {}).some(x => (x || []).length) || !!s.rotation || !!queueOf(s)
 /** Your own plan out of the way of the cycle: what endCycle puts back. */
-function putAside(s: WodDoc, today: ISODate): unknown {
+export function putAside(s: WodDoc, today: ISODate): unknown {
   const q = queueOf(s)
   const run = obj((s as Record<string, unknown>).programme)
   if (run.id) pauseProgramme(s, today)
@@ -210,7 +223,7 @@ function putAside(s: WodDoc, today: ISODate): unknown {
   return saved
 }
 /** What putAside kept, in place again. */
-function putBack(s: WodDoc, saved: unknown, today: ISODate, now: number): void {
+export function putBack(s: WodDoc, saved: unknown, today: ISODate, now: number): void {
   const sv = obj(saved)
   Object.assign(s, { week: clone(sv.week || {}), rotation: clone(sv.rotation ?? null), scheduleMode: sv.scheduleMode ?? null })
   if (sv.queue) s.queue = clone(sv.queue) as State['queue']
@@ -224,14 +237,22 @@ function putBack(s: WodDoc, saved: unknown, today: ISODate, now: number): void {
 }
 /** The plan the cycle put aside, while it is still the one to come back: its schedule, and its programme if it was one. */
 export function asideOf(S: WodDoc): { week: State['week']; rotation: unknown; scheduleMode: unknown; programme: { id: string } | null } | null {
-  const c = wodOf(S).cycle
-  const sv = obj(c?.saved)
-  if (!c || ownPlan(isOurs(S, c) ? { ...S, queue: null } : S)) return null
+  const { cycle: c, mix } = wodOf(S)
+  const sv = obj(mix ? mix.saved : c?.saved)
+  if (!mix && !c) return null
+  if (c && ownPlan(isOurs(S, c) ? { ...S, queue: null } : S)) return null
   if (!sv.programme && !sv.queue && !sv.rotation && !Object.values(obj(sv.week)).some(x => (x as unknown[] | null)?.length)) return null
   return { week: (sv.week || {}) as State['week'], rotation: sv.rotation ?? null, scheduleMode: sv.scheduleMode ?? null, programme: (sv.programme as { id: string } | null) || null }
 }
 /** One plan at a time: the cycle pauses and the plan it had put aside is back, for that one or another to go on. False, with nothing changed, in the middle of a workout. */
 export function stepAside(s: WodDoc, today: ISODate = todayISO(), now = Date.now()): boolean {
+  const { mix } = wodOf(s)
+  if (mix) {
+    if (s.active) return false
+    // A mixed week runs both: only its gym plan is back, for a new one to keep as the plan from before.
+    putBack(s, mix.saved, today, now)
+    return true
+  }
   if (s.active && wodOf(s).cycle && !wodOf(s).cycle!.paused) return false
   pauseCycle(s, today, now)
   const c = wodOf(s).cycle
@@ -247,7 +268,7 @@ function weekFrom(s: WodDoc, today: ISODate): ISODate {
 export function startCycle(s: WodDoc, draft: Cycle, today: ISODate = todayISO(), now = Date.now()): void {
   if (wodOf(s).cycle) endCycle(s, today, now)
   const c = clone(draft)
-  c.saved = putAside(s, today)
+  c.saved = wodOf(s).mix ? null : putAside(s, today)
   c.startedOn = today
   c.since = now
   c.weekOf = weekFrom(s, today)
@@ -295,7 +316,7 @@ export function resumeCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.n
   log(c, { d: today, k: 'resume', t: String(Math.max(0, daysBetween(c.paused!, today))) })
   delete c.paused
   // A plan made during the pause is newer than the one put aside: that is the one to come back.
-  if (ownPlan(s)) c.saved = putAside(s, today)
+  if (!w.mix && ownPlan(s)) c.saved = putAside(s, today)
   const week = weekFrom(s, today)
   if (week > c.weekOf) c.weekOf = week
   saveWod(s, { cycle: c })
@@ -389,7 +410,7 @@ export function needsSync(S: WodDoc, today: ISODate = todayISO()): boolean {
   if (!c || c.paused || S.active) return false
   if (doneNow(S, c).length || !openSlots(c).length) return true
   if (weekKey(today, weekStartOf(S)) > c.weekOf) return true
-  if (!isOurs(S, c)) return true
+  if (isOurs(S, c) === !!w.mix) return true
   return !c.ease && daysBetween(lastTrained(S, c, today), today) > w.prefs.backDays
 }
 
@@ -411,13 +432,14 @@ export function syncCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now
   const cal = weekKey(today, ws)
   if (!openSlots(c).length) {
     // Finished: the next one is for the next calendar week (Home offers to start it now).
-    const next = cal > c.weekOf ? cal : addDays(c.weekOf > cal ? cal : c.weekOf, 7)
+    const next = w.mix || cal > c.weekOf ? cal : addDays(c.weekOf > cal ? cal : c.weekOf, 7)
     nextWeek(s, c, next, next, today, now)
     return
   }
   if (cal > c.weekOf) {
     const trained = c.plan[c.w]!.some((_, i) => c.state[slotKey(c.w, i)]?.st === 'done')
-    if (trained) {
+    // In a mixed week nothing is dropped: its sessions wait until they are trained.
+    if (trained && !w.mix) {
       for (const i of openSlots(c)) { c.state[slotKey(c.w, i)] = { st: 'miss', d: today }; log(c, { d: today, k: 'miss', s: i }) }
       nextWeek(s, c, cal, today, today, now)
       const after = wodOf(s)
@@ -428,7 +450,7 @@ export function syncCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now
   }
   saveWod(s, { cycle: c })
   if (!c.ease && gapBefore > w.prefs.backDays) { softStart(s, w.prefs.backEase, today); return }
-  if (!isOurs(s, c)) writeWeek(s, today, today)
+  if (isOurs(s, c) === !!w.mix) writeWeek(s, today, today)
   else if (learnt) writeWeek(s, today)
 }
 function softStart(s: WodDoc, ease: number, today: ISODate): void {

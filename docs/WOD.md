@@ -247,4 +247,9 @@ Gym visual y solo pueden ir en una versión **no comercial**, a 180 px y con su 
 - **Mis planes** (`/plan/programmes`, antes «Programas»; `components/PlanNow.jsx`): el plan en marcha, los que están en espera y los
   programas ya hechos. Solo hay un plan activo: `stepAside` pausa el ciclo y devuelve el plan que tenía guardado, `goOnCycle`
   pregunta antes de seguir con él. Un programa que sustituye a otro programa lo termina, no lo pausa (así es openGym).
+- **Semana mixta** (`lib/wod/mixed.ts`, `components/wod/Mixed.jsx`; se activa en «Mis planes»): la única excepción a un plan cada vez.
+  Guarda en `S.wod.mix` los días de box y el plan de pesas como lista en orden; la semana, el ciclo de rutinas y la cola quedan
+  vacíos, así que ningún día se da por perdido. Lo que se elige es el `dayPlan` de ese día. `syncCycle` no pasa de semana con el
+  calendario y la semana del programa sigue a las sesiones hechas (`startFor` mueve `startedOn`). Un plan nuevo que
+  empiece mientras tanto pasa a ser el de pesas (`syncMixed`). Sin nada planificado, tampoco hay avisos de «hoy toca».
 - **Progreso → Más**: «WOD: mi evolución», si se ha usado la parte WOD. **Ajustes**: «Mi perfil WOD» junto a Equipo.

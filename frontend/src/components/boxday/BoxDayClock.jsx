@@ -141,7 +141,7 @@ export default function BoxDayClock({ clock, part, lines, res, setRes, setScore,
     const laps = scores[i]?.rounds || 0
     const at = onoff ? step.m + (step.k === 'rest' ? 0 : 1) : run.i, of = onoff ? run.stations.length : run.cfg.count
     const counts = !emom && !timed && asks(i)
-    const word = rest ? t('Rest') : prep ? t('Get ready') : timed ? t('For time') : emom ? part.blocks[i].label || (onoff ? t('Work') : 'EMOM') : title(i) || name || 'AMRAP'
+    const word = rest ? t('Rest') : prep ? t('Get ready') : timed ? t('For time') : emom ? part.blocks[i].label || (onoff ? t('Work') : 'EMOM') : title(i) || 'AMRAP'
     const up = timed && work, ends = hasEnd(run)
     const total = up ? run.cfg.cap : step.sec
     const how = c.ladder ? t('1, then 2-1, up to {0}', c.ladder) : howTo({ mode: 'fortime', scheme: c.scheme, rounds: c.rounds })
@@ -157,7 +157,7 @@ export default function BoxDayClock({ clock, part, lines, res, setRes, setScore,
       </div>
     body = <ClockFace phase={rest ? 'rest' : step.k} wide={plain && !counts} title={name || clockText(part.clock, n)} close={() => setOpen(false)} side={side} c={clock}
       frac={ends || prep ? ((up ? run.capEndsAt : run.at + total * 1000) - (run.paused ?? now)) / (total * 1000) : 1}
-      paused={paused} word={word} time={fmtClock(up ? elapsedOf(run, now) : leftOf(run, now))} say={emom && work ? t('Interval {0} of {1}', at, of) : word}
+      paused={paused} word={name && work ? '' : word} time={fmtClock(up ? elapsedOf(run, now) : leftOf(run, now))} say={emom && work ? t('Interval {0} of {1}', at, of) : work && name ? name : word}
       caps={[up && ends && t('{0} left on the clock', fmtClock(leftOf(run, now))), emom && !prep && t('Interval {0} of {1}', at, of)]}>
       {up ? <button type="button" className="cp-main" disabled={paused} onClick={clock.finish}><Icon name="check" /><span>{t('Finished')}</span></button>
         : work || (rest && emom) ? work && counts && <button type="button" className="cp-main" disabled={paused} onClick={() => { vibrate(40); setScore(i, { rounds: laps + 1 }) }}><span>{t('+1 round')}</span></button>

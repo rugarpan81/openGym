@@ -119,6 +119,10 @@ export interface Cycle {
 export interface PastCycle { id: string; goal: Goal; weeks: number; days: number; startedOn: ISODate; endedOn: ISODate; done: number; total: number
   /** Sessions that came up and weeks that were run, fewer than planned in a cycle ended early. */
   due?: number; ran?: number; minutes?: number }
+/** The gym plan inside a mixed week: its sessions in order, the next one as of `since`, and the programme's week then. */
+export interface MixGym { list: string[][]; at: number; since: number; week: number; key: string | null }
+/** A mixed week (mixed.ts): the usual box weekdays, single days changed, the plans it runs and what was there before. */
+export interface Mix { box: number[]; days: Record<string, 'box' | 'free'>; cycle: boolean; gym: MixGym | null; saved: unknown }
 export interface WodState {
   kit: Kit
   kits: NamedKit[]
@@ -126,6 +130,7 @@ export interface WodState {
   athlete: Athlete
   last?: { goal: Goal; weeks: number; days: number; minutes: number }
   cycle: Cycle | null
+  mix: Mix | null
   past: PastCycle[]
   /** How each session went, by workout id. */
   feels: Record<string, Feel>

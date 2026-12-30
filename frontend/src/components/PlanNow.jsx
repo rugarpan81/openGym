@@ -17,7 +17,7 @@ export const cycleRuns = s => { const c = wodOf(s).cycle; return !!c && !c.pause
 /** Goes on with a paused cycle, then `then`. Asks first when a programme would be put on hold. */
 export function goOnCycle(then) {
   const go = () => { if (wodOf(S()).cycle?.paused) update(s => { resumeCycle(s) }); then?.() }
-  const st = wodOf(S()).cycle?.paused && programmeStatus(S())
+  const st = wodOf(S()).cycle?.paused && !wodOf(S()).mix && programmeStatus(S())
   if (!st || st.done) { go(); return }
   confirmSheet({
     title: t('Go on with the cycle'), confirmText: t('Go on with the cycle'), onConfirm: go,

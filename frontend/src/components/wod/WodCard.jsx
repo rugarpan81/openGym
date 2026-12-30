@@ -24,6 +24,8 @@ export default function WodCard() {
   const w = wodOf(S)
   const c = w.cycle
   const today = todayISO()
+  // A mixed week has its own card (Mixed.jsx).
+  if (w.mix) return null
   if (!c) {
     const last = w.past[0]
     const fresh = last && last.endedOn >= today

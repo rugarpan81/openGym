@@ -59,6 +59,7 @@ import { exitWorkoutEdit, beginWorkout, bwSheet, finishWorkoutNow, confirmSheet 
 import { BrandMark } from './components/BrandLogo.jsx'
 import TabBar from './components/TabBar.jsx'
 import { needsSync, syncCycle } from './lib/wod/cycle.ts'
+import { needsMix, syncMixed } from './lib/wod/mixed.ts'
 import { askStart } from './lib/gym/plan.ts'
 import { startOrPreview, startPickerSheet } from './components/StartSheets.jsx'
 import ScrollTopButton from './components/ScrollTopButton.jsx'
@@ -190,6 +191,10 @@ function Shell() {
     if (!ready || !S.wod?.cycle || !needsSync(useStore.getState().S)) return
     useStore.getState().update(s => { syncCycle(s) })
   }, [ready, day, S.wod, S.workouts, S.active, S.queue])
+  useEffect(() => {
+    if (!ready || !S.wod?.mix || !needsMix(useStore.getState().S)) return
+    useStore.getState().update(s => { syncMixed(s) })
+  }, [ready, day, S.wod, S.workouts, S.active, S.queue, S.week, S.rotation, S.programme])
   // Back from "Sign in with OpenRouter" on the admin card (lib/openrouter-signin.js): the code in
   // the address is traded for the key, which becomes the instance's OpenRouter key. Admin only,
   // English like the rest of the admin card.

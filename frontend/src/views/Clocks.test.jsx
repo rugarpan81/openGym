@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // The clocks on their own: set, started, and nothing left in the history.
+import { setMixed } from '../lib/wod/mixed.ts'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
@@ -53,7 +54,9 @@ it('counts down by its name, and comes back after a reload', () => {
   at(60)
   act(() => root.unmount()); mount()
   at(61)
-  expect(screen().querySelector('.cp-word').textContent).toBe('Countdown')
+  // Its name is at the top, once.
+  expect(screen().querySelector('.cp-top-t').textContent).toBe('Countdown')
+  expect(screen().querySelector('.cp-word').textContent).toBe('')
   expect(screen().querySelector('.cp-time').textContent).toBe('3:59')
   tap('Close'); tap('Stop the clock')
   expect(btn('Tabata')).toBeTruthy()
@@ -67,6 +70,16 @@ it('does not start over the clock of the box’s WOD', () => {
 })
 
 const withCycle = () => useStore.getState().update(s => { startCycle(s, draftCycle(wodOf(s), { goal: 'general', weeks: 4, days: 3, minutes: 60, seed: 1 })) }, false)
+it('Home asks what to do today in a mixed week, and says box on a box day', () => {
+  withCycle(); useStore.getState().update(s => { setMixed(s, []) }, false); mount(Home)
+  const card = () => document.querySelector('[data-mixed-card]').textContent
+  expect(card()).toContain('What are you doing today?')
+  expect(document.querySelector('[data-wod-card]')).toBeNull()
+  act(() => useStore.getState().update(s => { setMixed(s, [0, 1, 2, 3, 4, 5, 6]) }, false))
+  expect(card()).toContain('Box day')
+  tap('I am not going today')
+  expect(card()).toContain('What are you doing today?')
+})
 it('Home says the cycle’s session of today once', () => {
   withCycle(); mount(Home)
   expect(document.querySelectorAll('[data-wod-card] .btn')).toHaveLength(1)
