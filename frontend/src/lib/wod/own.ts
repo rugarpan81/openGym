@@ -27,9 +27,23 @@ export const OWN_EXERCISES: CatalogueExercise[] = [
   },
 ].map(e => ({ ...e, img: e.id + '.webp', gif: e.id + '.webp' }))
 
+const DRAWN = OWN_EXERCISES.map(e => e.id)
+// No drawing of its own yet: it shows the plain tile, like an exercise somebody made without a picture.
+OWN_EXERCISES.push({
+  id: 'wod-shuttle-run', n: 'shuttle run', bp: 'cardio', eq: 'body weight', tg: 'cardiovascular system', mg: 'quadriceps',
+  sm: ['quadriceps', 'hamstrings', 'calves', 'glutes'], cat: 'cardio', aliases: ['shuttle sprint'],
+  desc: 'Short runs back and forth between two lines. You touch the floor with your hand at every turn.',
+  st: ['Mark two lines at the distance the session asks for, 7.5 or 10 m.', 'Run from one line to the other.', 'Slow down before the line, bend your hips and knees and touch the floor with your hand.', 'Push off with the outside leg and run back.', 'Count every length you run.'],
+} as CatalogueExercise)
+
+/** What a box calls some of the catalogue's exercises, so that the search finds them by it. */
+export const BOX_NAMES: Record<string, string[]> = {
+  '0558': ['bar muscle up', 'BMU'], '3891': ['T2B', 'TTB'], '5151': ['HSPU'], '4376': ['HSW'], '3885': ['DU'], '2612': ['SU'], '3947': ['HRPU'],
+}
+
 // The catalogue's exercises that show our animation in place of theirs.
 const REDRAWN = ['5287', '1520']
-const OURS = new Set([...OWN_EXERCISES.map(e => e.id), ...REDRAWN])
+const OURS = new Set([...DRAWN, ...REDRAWN])
 
 /** The file of our own drawing for this exercise, or null where the catalogue's shows. */
 export const ownStill = (id: string): string | null => (OURS.has(id) ? OWN_BASE + id + '-still.webp' : null)

@@ -22,7 +22,9 @@ export function plainName(raw: string): string {
 type Row = [RegExp, string | null, { bar?: string; db?: string; kb?: string; near?: boolean }?]
 const ROWS: Row[] = [
   // Carries, bags and balls: the ball is the load of an ordinary movement
-  [/shuttle/, '0685'],
+  [/shuttle/, 'wod-shuttle-run'],
+  // The muscle-up is the movement, the burpee comes before it
+  [/burpee.*(\bbmus?\b|\bbar (muscle|mu\b))/, '0558', { near: true }],
   [/kip(ping)? swing|swing kip/, null],
   // Names that hold the name of another movement: "inverted row" is not the rower
   [/\bt[iy]re flips?$/, '2459'],
@@ -183,7 +185,7 @@ const ROWS: Row[] = [
   [/t2b|toes? to bar|\bttb\b/, '3891'],
   [/toes? to (ring|kb|target)/, '3891', { near: true }],
   [/k2e|knees? to (elbow|chest)|knee raise/, '9819'],
-  [/\brmus?\b|ring muscle/, '0631'],
+  [/\brmus?\b|ring (muscle|mus?\b)/, '0631'],
   [/\bbmus?\b|muscle ?ups?\b|\bmus?\b/, '0558'],
   [/scap.*push/, '3021'],
   [/scap.*pull/, '0688'],

@@ -13,6 +13,11 @@ export default {
     d: 'Un burpee al lado de una barra cargada que termina saltándola. Sube las pulsaciones con todo el cuerpo.',
     s: ['Ponte de pie al lado de la barra.', 'Apoya las manos en el suelo y lleva los pies atrás.', 'Baja hasta tocar el suelo con el pecho y los muslos.', 'Empuja el suelo y trae los pies debajo del cuerpo.', 'Salta la barra con los dos pies y empieza otra vez al otro lado.'],
   },
+  'wod-shuttle-run': {
+    n: 'shuttle run (ida y vuelta)',
+    d: 'Carreras cortas de ida y vuelta entre dos líneas. En cada giro tocas el suelo con la mano.',
+    s: ['Marca dos líneas a la distancia que pida la sesión, 7,5 o 10 m.', 'Corre de una línea a la otra.', 'Frena antes de la línea, flexiona cadera y rodillas y toca el suelo con la mano.', 'Empuja con la pierna de fuera y vuelve corriendo.', 'Cuenta cada largo que corras.'],
+  },
   'wod-plate-g2oh': {
     n: 'disco del suelo a por encima de la cabeza',
     d: 'Llevas un disco del suelo a por encima de la cabeza de una vez. Trabaja piernas, cadera y hombros, y sube las pulsaciones.',
@@ -176,7 +181,7 @@ export default {
   '0677': { d: 'Fondos en anillas. Como se mueven, piden mucha más estabilidad en los hombros.' },
   // Pull
   '0652': { d: 'Colgado de la barra, tiras hasta pasar la barbilla por encima. Un clásico para la espalda.' },
-  '0558': { d: 'Con impulso, subes por encima de la barra y terminas empujando. Trabaja espalda, brazos y pecho, y pide mucho control.' },
+  '0558': { n: 'muscle up en barra (BMU)', d: 'Con impulso, subes por encima de la barra y terminas empujando. Trabaja espalda, brazos y pecho, y pide mucho control.' },
   '0680': { d: 'Trepar una cuerda con brazos y piernas. Trabaja agarre, espalda y brazos.' },
   4921: {
     d: 'Remo llevando las anillas hacia la cara. Trabaja la parte alta de la espalda y la parte trasera de los hombros.',

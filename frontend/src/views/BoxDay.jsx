@@ -11,7 +11,7 @@ import { appendLoggedWorkout, findDuplicate } from '../lib/log-workout.ts'
 import { MAX_DURATION_MIN } from '../lib/workout-date.ts'
 import { readBoxText, TEXT_MAX } from '../lib/boxday/read.ts'
 import { clipboardText } from '../lib/boxday/paste.ts'
-import { buildBoxWorkout, emptyDraft, hasMax, keepDraft, linesOf, loadDraft, nameOf, recall, scoresIn } from '../lib/boxday/save.ts'
+import { buildBoxWorkout, emptyDraft, hasMax, keepDraft, linesOf, loadDraft, nameOf, recall, scoresIn, unsaid } from '../lib/boxday/save.ts'
 import { confirmSheet, exercisePicker, menuSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import DateField from '../components/DateField.jsx'
@@ -41,17 +41,17 @@ function Line({ l, part, unit, which, edit }) {
     items: [
       ...l.others.map(id => ({ icon: 'check', label: exName(id), onClick: () => edit({ id, opt: l.at }) })),
       { icon: 'magnifier', label: l.id ? t('Change exercise') : t('Pick from the library'), onClick: pickEx },
-      useful(part.kind) && l.counts && !askReps && { icon: 'pencil', label: opt.unit === 'm' ? t('Change the metres') : t('Change the reps'), onClick: () => edit({ reps: l.reps.join(' ') }) },
+      useful(part.kind) && l.counts && !askReps && { icon: 'pencil', label: opt.unit === 'm' ? t('Change the metres') : opt.unit === 'cal' ? t('Change the calories') : opt.unit === 'sec' ? t('Change the seconds') : t('Change the reps'), onClick: () => edit({ reps: l.reps.join(' ') }) },
       useful(part.kind) && { icon: l.off ? 'check' : 'xmark', label: l.off ? t('I did it') : t('I did not do it'), onClick: () => edit({ off: !l.off }) },
     ],
   })
   const say = !l.id ? t('Saved in the text only. Tap to pick an exercise.')
-    : [l.near ? t('Closest: {0}', exName(l.id)) : exName(l.id), heightText(opt, which), kg, !l.counts && useful(part.kind) ? t('in the text only') : ''].filter(Boolean).join(' · ')
+    : [l.near ? t('Closest: {0}', exName(l.id)) : exName(l.id), heightText(opt, which), kg].filter(Boolean).join(' · ')
   // Done between two: only they know how many were theirs.
   const shared = move.notes.some(n => /share|compart|parej|partner/i.test(n))
   // A complex shares its first weight, so it is asked once.
-  const askKg = useful(part.kind) && !l.off && l.counts && opt.unit !== 'sec' && !move.plus && ((strength && !isCardio(l.id)) || opt.w || isLoaded(l.id))
-  const askReps = useful(part.kind) && !l.off && l.counts && (opt.max || opt.range || strength || shared || typed.reps != null)
+  const askKg = useful(part.kind) && !l.off && l.counts && opt.unit !== 'sec' && opt.unit !== 'cal' && !move.plus && ((strength && !isCardio(l.id)) || opt.w || isLoaded(l.id))
+  const askReps = useful(part.kind) && !l.off && l.counts && (opt.max || opt.range || strength || shared || unsaid(part.clock, l) || typed.reps != null)
   const dose = doseText(opt, which)
   return <div className={'bday-line' + (l.off ? ' off' : '')} data-box-line={l.id || 'none'}>
     <button type="button" className="bday-main" aria-haspopup="dialog" onClick={open}>
@@ -65,7 +65,7 @@ function Line({ l, part, unit, which, edit }) {
     {(askKg || askReps) && <div className="bday-in">
       {askKg && <label>{strength ? t('{0} per set', unit) : unit}
         <TextField inputMode="text" autoComplete="off" value={typed.kg ?? l.kg.map(n => fmtNum(n)).join(' ')} placeholder={strength ? t('e.g. {0}', '60 65 70') : '0'} onChange={e => edit({ kg: e.target.value.slice(0, 80) })} /></label>}
-      {askReps && <label>{opt.unit === 'm' ? t('Metres') : opt.max ? t('Reps you got') : t('Reps per set')}
+      {askReps && <label>{opt.unit === 'm' ? t('Metres') : opt.unit === 'cal' ? t('Calories') : opt.unit === 'sec' ? t('Seconds') : opt.max ? t('Reps you got') : t('Reps per set')}
         <TextField inputMode="text" autoComplete="off" value={typed.reps ?? l.reps.join(' ')} placeholder={t('e.g. {0}', opt.unit === 'm' ? '400 400' : '12 10 9')} onChange={e => edit({ reps: e.target.value.slice(0, 80) })} /></label>}
     </div>}
   </div>
@@ -156,7 +156,7 @@ export default function BoxDay() {
     if (!(min >= 1) || min > MAX_DURATION_MIN) { toast(t('Enter how long it took (at least 1 minute).')); return }
     // Nothing is lost without a word: what is still blank is said before it is saved.
     const gaps = missingIn(day.parts, day.parts.map((part, p) => linesOf(st, part, p, draft, mem)), draft.res)
-    const say = [gaps.reps.length && t('Reps: {0}', gaps.reps.join(', ')), gaps.kg.length && t('Weight: {0}', gaps.kg.join(', ')), gaps.result.length && t('Result: {0}', gaps.result.map(p => partName(day.parts[p].kind)).join(', '))].filter(Boolean)
+    const say = [gaps.none.length && t('No exercise: {0}', gaps.none.join(', ')), gaps.reps.length && t('Reps: {0}', gaps.reps.join(', ')), gaps.kg.length && t('Weight: {0}', gaps.kg.join(', ')), gaps.result.length && t('Result: {0}', gaps.result.map(p => partName(day.parts[p].kind)).join(', '))].filter(Boolean)
     if (say.length) confirmSheet({ title: t('Some of it is blank'), message: say.join('. ') + '. ' + t('Without it, your history will not have it. The text is kept.'), confirmText: t('Save as it is'), onConfirm: () => file(st) })
     else file(st)
   }
@@ -204,7 +204,7 @@ export default function BoxDay() {
         {useful(part.kind) && <Ask part={part} lines={lines} res={draft.res[p] || {}} set={x => setRes(p, x)} />}
       </Section>
     })}
-    <Section title={t('When')} footer={t('Your sets, reps, metres and weights go to your history. What nobody counted stays in the text, which is always kept.')}>
+    <Section title={t('When')} footer={t('Your sets, reps, metres, calories and weights go to your history. What nobody counted stays in the text, which is always kept.')}>
       <Row icon="calendar" title={t('Date')}><DateField compact value={date} max={today} onChange={d => put({ d })} label={t('Date')} /></Row>
       <div className="wod-pad"><Stepper label={t('Duration')} unit={t('min')} value={min} step={5} min={0} decimal={false} onChange={v => put({ min: Math.round(v) })} /></div>
     </Section>

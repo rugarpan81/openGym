@@ -27,7 +27,7 @@ describe('our own exercises and animations', () => {
   })
   it('have a still and an animated WebP of 180 px, and no file is left over', () => {
     const want = new Set()
-    for (const id of [...OWN_EXERCISES.map(e => e.id), '5287', '1520']) {
+    for (const id of [...OWN_EXERCISES.filter(e => e.img).map(e => e.id), '5287', '1520']) {
       for (const src of [imgSrc(EXIDX[id], 'male'), gifSrc(EXIDX[id], 'male')]) {
         expect(src, id).toMatch(/^exercise-media\/own\//)
         want.add(src.split('/').pop())

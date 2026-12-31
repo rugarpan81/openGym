@@ -3,7 +3,7 @@ import MUSCLE_MAP from './exercise-muscle-map.json' with { type: 'json' }
 import V13_IDS from './catalogue-v13-ids.json' with { type: 'json' }
 import { t, getVersion, exerciseNameSearchText, bindOwnExercise } from './i18n-core.ts'
 import { exerciseAliases, aliasSnapshot } from './exercise-aliases.js'
-import { OWN_EXERCISES, ownStill, ownClip } from './wod/own.ts'
+import { BOX_NAMES, OWN_EXERCISES, ownStill, ownClip } from './wod/own.ts'
 import type { State, WeightUnit } from '../types/model.ts'
 import type { CatalogueExercise, ExOrId, Exercise } from '../types/library.ts'
 
@@ -27,6 +27,8 @@ export { EXDB }
 // machines and Olympic lifts, ExRx-informed and owner-approved), that layer is applied here, so
 // the pickers and every muscle map see the corrected model while EXDB stays the plain list.
 const catalogueExercise = (ex: CatalogueExercise): CatalogueExercise => {
+  const box = BOX_NAMES[ex?.id]
+  if (box) ex = { ...ex, aliases: [...((ex.aliases as string[] | undefined) || []), ...box] }
   const metadata = (MUSCLE_MAP as Record<string, object | undefined>)[ex?.id]
   if (!metadata) return ex
   const out = { ...ex, ...metadata }

@@ -109,8 +109,9 @@ describe('saving', () => {
     expect(reps(cut)).toBe(1 + 3 + 4)
     expect(reps(cut, '1530')).toBe(3)
   })
-  it('logs nothing of a WOD without its result', () => {
-    const w = buildBoxWorkout(S(), draft(DAYS12), save).workout
+  it('logs a WOD for time as finished, as the screen has it, and nothing of one that was cut off with no score', () => {
+    expect(buildBoxWorkout(S(), draft(DAYS12), save).workout.entries.length).toBeGreaterThan(8)
+    const w = buildBoxWorkout(S(), draft(DAYS12, { res: { 1: { done: false } } }), save).workout
     expect(w.entries).toEqual([])
     expect((w as { box?: { text: string } }).box!.text).toBe(DAYS12.trim())
   })
@@ -153,7 +154,7 @@ describe('saving', () => {
     expect(reps(w, '1160')).toBe(50) // both burpee lines, one exercise; the warm-up's five are not there
     expect(reps(w, '10044')).toBe(20)
     // 30 shuttle runs of 7,5 m
-    expect(w.entries.filter(e => e.id === '0685').map(e => e.sets.map(s => s.m))).toEqual([[225]])
+    expect(w.entries.filter(e => e.id === 'wod-shuttle-run').map(e => e.sets.map(s => s.m))).toEqual([[225]])
   })
   it('remembers the option and the exercise picked, and offers them next time', () => {
     const k = key(DAYS12, /BMU/), g = key(DAYS12, /Ground To Overhead/)
@@ -229,8 +230,8 @@ describe('the day that came back wrong from the phone', () => {
   })
   it('says what is blank before saving, and nothing when it is all there', () => {
     const ask = (d: Draft) => { const { parts } = readBoxText(HIGH_BOX); return missingIn(parts, parts.map((p, i) => linesOf(S(), p, i, d)), d.res) }
-    expect(ask(draft(HIGH_BOX))).toEqual({ reps: ['T2B', 'HSPU'], kg: ['Touch and Go Deadlift'], result: [] })
-    expect(ask(full())).toEqual({ reps: [], kg: [], result: [] })
+    expect(ask(draft(HIGH_BOX))).toEqual({ none: [], reps: ['T2B', 'HSPU'], kg: ['Touch and Go Deadlift'], result: [] })
+    expect(ask(full())).toEqual({ none: [], reps: [], kg: [], result: [] })
     const { parts } = readBoxText(DAYS12)
     expect(missingIn(parts, parts.map((p, i) => linesOf(S(), p, i, draft(DAYS12))), {}).result).toEqual([1])
   })

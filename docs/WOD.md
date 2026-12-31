@@ -108,7 +108,10 @@ resultado. Todo con reglas y sin conexión.
   no deja leer el portapapeles.
 - **Metros** (carrera, remo, bici, arrastres): van al historial con el modo `distance` de openGym (`{ m, w }`), sin
   inventar tiempos. «400 m» a secas es carrera. En una ronda a medias cuentan los metros que van antes de una
-  repetición hecha. Las calorías siguen solo en el texto.
+  repetición hecha. El shuttle run es un ejercicio propio (`wod-shuttle-run`), aún sin dibujo.
+- **Calorías** (`{ cal }`, modo `cardio`) y **segundos** (`{ sec }`, modo `time`): también van al historial. En «40″ on, 20″ off»,
+  una línea sola sin cifra cuenta los segundos de trabajo. Un «por tiempo» se guarda como terminado, salvo que se marque
+  «Se acabó el tiempo».
 - La nota sin guardar vive solo en el dispositivo (`gym_box_draft`).
 - `boxday.styles.test.ts` recoge las formas de escribir vistas en dos años de sesiones de un box, con
   líneas inventadas. Los textos reales no van en el repositorio. Mejor dejar un nombre sin ejercicio

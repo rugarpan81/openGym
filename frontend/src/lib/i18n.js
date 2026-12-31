@@ -82,7 +82,7 @@ export async function setLang(l, showEn, enOnly) {
     base === 'en' || !INSTR_LANGS.includes(base) ? null : pack(instrPacks, '../instr/' + base + '.js', null),
     base === 'en' || !EXERCISE_NAME_LANGS.includes(base) ? null : pack(exerciseNamePacks, '../exercise-names/' + base + '.js', null),
   ])
-  _setLangState(l, derivePack(l, { ...wodDict, ...dict }), derivePack(l, under(wodEx, 's', instr)), derivePack(l, under(wodEx, 'n', exerciseNames)), show, only)
+  _setLangState(l, derivePack(l, { ...wodDict, ...dict }), derivePack(l, under(wodEx, 's', instr)), derivePack(l, wodEx ? { ...exerciseNames, ...under(wodEx, 'n') } : exerciseNames), show, only)
   if (detailsLoaded) loadDetails()
   document.documentElement.lang = l
   document.documentElement.dir = RTL_LANGS.has(l) ? 'rtl' : 'ltr'

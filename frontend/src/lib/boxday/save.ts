@@ -1,12 +1,12 @@
 // What was done of a box's session (read.ts), turned into a workout of the history.
 //
 // NOTHING IS MADE UP. Only sets whose reps are known are logged: a "max" nobody counted, an AMRAP
-// without its rounds or a row in calories stays in the text, which is kept whole on the workout
+// without its rounds stays in the text, which is kept whole on the workout
 // (`w.box`) with the results. The text lives there and not in S.wod because S.wod is merged between
 // devices as a single value, and a workout is merged on its own.
 //
 // Weights on a board are kilos. What the athlete types is in the profile's unit.
-import { EXIDX, isHold } from '../exercises.ts'
+import { EXIDX } from '../exercises.ts'
 import { importId } from '../import-csv.js'
 import { withMeaning } from '../dumbbells.ts'
 import { workoutVolume } from '../history.ts'
@@ -77,7 +77,7 @@ export interface Line {
   /** The reps were typed, and are all there were. */
   typed: boolean
   off: boolean
-  /** Reps, metres or a hold: what can go to the history (not calories or minutes). */
+  /** There is an exercise behind it, so it can go to the history. */
   counts: boolean
   /** Every row this line leaves in the history. */
   rows: SetRow[]
@@ -109,12 +109,10 @@ export function linesOf(S: LogProfile, part: Part, p: number, draft: Draft, mem 
       if (!kg.length && move.plus && lead?.kg.length && id && lead.id && gearOf(id) === gearOf(lead.id)) kg = lead.kg
       const typedReps = wholes(e.reps, opt.unit === 'm' ? 100000 : 1000)
       const n = opt.range ? opt.range[0] : opt.n?.[draft.which]
-      const holds = opt.unit === 'sec' && !!id && isHold(id)
-      const counts = !!id && (opt.unit === undefined || opt.unit === 'reps' || opt.unit === 'm' || holds)
       const line: Line = {
         key, move, opt, at, id, near: !own && !!hit.near, others: own || hit.id ? [] : hit.others || [], kg,
         reps: typedReps.length ? typedReps : opt.seq ? opt.seq : n && !opt.max ? [Math.round(n)] : [], typed: typedReps.length > 0,
-        off: !!e.off, counts, rows: [],
+        off: !!e.off, counts: !!id, rows: [],
       }
       if (!move.plus) lead = line
       return line
@@ -126,10 +124,12 @@ export function linesOf(S: LogProfile, part: Part, p: number, draft: Draft, mem 
 
 const row = (l: Line, n: number, i: number): SetRow => {
   const w = l.kg.length ? l.kg[Math.min(i, l.kg.length - 1)]! : 0
-  return l.opt.unit === 'sec' ? { sec: n, w, done: true } : l.opt.unit === 'm' ? { m: n, w, done: true } : { w, r: n, done: true }
+  return l.opt.unit === 'sec' ? { sec: n, w, done: true } : l.opt.unit === 'm' ? { m: n, w, done: true } : l.opt.unit === 'cal' ? { cal: n, done: true } : { w, r: n, done: true }
 }
 /** AMRAPs in the part: the blocks in turn, as many times as it says. */
 export const scoresIn = (part: Part): number => (part.clock.mode === 'amrap' ? part.clock.sets * Math.max(1, part.blocks.length) : 1)
+/** How much of it was done is not known: a "max", or a line with no figure that no 21-15-9 or clock gives one. */
+export const unsaid = (c: Clock, l: Line): boolean => !l.reps.length && !l.rows.length && (!!l.opt.max || !(c.mode === 'fortime' && (c.scheme || c.ladder)))
 export const hasMax = (block: Line[]): boolean => block.some(l => l.opt.max)
 /** How many rounds a "for time" has: rounds, the steps of 21-15-9, or the days of a ladder. */
 export const roundsOf = (c: Clock): number => (c.mode === 'fortime' ? c.ladder || c.scheme?.length || c.rounds : 'rounds' in c ? c.rounds : 1)
@@ -164,7 +164,7 @@ function fill(part: Part, blocks: Line[][], res: Result): void {
     let way: [Line, number][] = []
     for (const [l, n] of rounds < most ? round(block, rounds) : []) {
       if (l.opt.unit === 'm') way.push([l, n])
-      if (l.off || (l.opt.unit && l.opt.unit !== 'reps')) continue
+      if (l.off || l.opt.unit === 'sec' || l.opt.unit === 'm') continue
       const did = Math.min(extra, n)
       if (did > 0) { way.forEach(([x, m]) => put(x, m)); way = [] }
       put(l, did)
@@ -179,16 +179,21 @@ function fill(part: Part, blocks: Line[][], res: Result): void {
     })
   } else if (c.mode === 'fortime') {
     const all = roundsOf(c)
-    // A time or a yes says it was finished. Nothing said, nothing logged.
-    const finished = res.done !== false && (res.done === true || !!res.sec)
+    // The screen has "Finished" on until they say the time ran out.
+    const finished = res.done !== false
     blocks.forEach((block, b) => { if (finished) scored(block, { rounds: all }, all); else scored(block, res.scores?.[b], all) })
     // On a board that does not say the rounds, a "21-15-9" still says all of its own.
     for (const l of blocks.flat()) if ((l.opt.max && l.typed) || (part.mixed && finished && l.opt.seq)) { l.rows = []; each(l, 1) }
   } else blocks.forEach(block => block.forEach(l => each(l, roundsOf(c))))
+  // Alone in "40″ on, 20″ off" with no figure: the seconds of work are the clock's.
+  if (c.mode === 'onoff') for (const [l, next] of blocks) if (l && !next && !l.reps.length && !l.opt.max) for (let r = 0; r < Math.min(100, res.rounds ?? c.rounds); r++) l.rows.push({ sec: c.on, w: l.kg[0] || 0, done: true })
   // Not done, or nothing the history can hold. Fifty sets is what an exercise takes there.
   for (const l of blocks.flat()) {
     if (l.off || !l.counts) l.rows = []
-    while (l.rows.length > 50) l.rows = l.rows.flatMap((x, i, a) => (i % 2 ? [] : [a[i + 1] && a[i + 1]!.w === x.w && (x.r || x.m) ? { ...x, ...(x.m ? { m: x.m + (a[i + 1]!.m || 0) } : { r: x.r! + (a[i + 1]!.r || 0) }) } : x]))
+    while (l.rows.length > 50) l.rows = l.rows.flatMap((x, i, a) => {
+      const k = x.m ? 'm' : x.sec ? 'sec' : x.cal ? 'cal' : 'r'
+      return i % 2 ? [] : [a[i + 1] && a[i + 1]!.w === x.w ? { ...x, [k]: (x[k] || 0) + (a[i + 1]![k] || 0) } : x]
+    })
   }
 }
 
@@ -217,7 +222,7 @@ export function buildBoxWorkout(S: LogProfile, draft: Draft, { name, d, min, now
     const mine = new Map<string, (typeof entries)[number]>()
     for (const l of lines) {
       if (!l.id || !l.rows.length) continue
-      const mode = l.opt.unit === 'sec' ? 'time' : l.opt.unit === 'm' ? 'distance' : 'reps'
+      const one = l.rows[0]!, mode = one.sec ? 'time' : one.m ? 'distance' : one.cal ? 'cardio' : 'reps'
       const had = mine.get(l.id + mode)
       if (had) { had.sets.push(...l.rows); continue }
       // Only strength work moves the next session's targets; a WOD is done tired and light.

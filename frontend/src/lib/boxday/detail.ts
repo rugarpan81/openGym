@@ -4,7 +4,7 @@ import { EXIDX } from '../exercises.ts'
 import { matchName } from './names.ts'
 import { lineKey, readBoxText } from './read.ts'
 import type { Opt, Part } from './read.ts'
-import { hasMax, scoresIn } from './save.ts'
+import { hasMax, scoresIn, unsaid } from './save.ts'
 import type { BoxLine, BoxRecord, BoxResult, Line, Result } from './save.ts'
 import type { Workout } from '../../types/model.ts'
 
@@ -50,21 +50,22 @@ export function shownParts(w: Workout & { box?: BoxRecord }): Shown[] | null {
   return parts
 }
 
-export interface Missing { reps: string[]; kg: string[]; /** Parts with nothing noted on them, by index. */ result: number[] }
+export interface Missing { /** Lines with no exercise behind them. */ none: string[]; reps: string[]; kg: string[]; /** Parts with nothing noted on them, by index. */ result: number[] }
 /** What the history would go without if it was saved now. */
 export function missingIn(parts: Part[], lines: Line[][][], res: Record<number, Result>): Missing {
-  const out: Missing = { reps: [], kg: [], result: [] }
+  const out: Missing = { none: [], reps: [], kg: [], result: [] }
   parts.forEach((part, p) => {
     if (!useful(part) || res[p]?.rounds === 0) return
+    out.none.push(...lines[p]!.flat().filter(l => !l.off && !l.id).map(l => l.opt.name))
     const all = lines[p]!.flat().filter(l => !l.off && l.counts)
-    const max = all.filter(l => l.opt.max && !l.reps.length)
+    const max = all.filter(l => unsaid(part.clock, l) && (l.opt.max || !l.opt.n && !l.opt.range && !l.opt.seq))
     out.reps.push(...max.map(l => l.opt.name))
     out.kg.push(...all.filter(l => l.rows.length && !l.kg.length && isLoaded(l.id)).map(l => l.opt.name))
     // Every AMRAP has a score of its own, but for one with a "max", which is scored by those reps.
     const blank = part.clock.mode === 'amrap'
       ? Array.from({ length: scoresIn(part) }, (_, i) => [lines[p]![i % lines[p]!.length] || [], res[p]?.scores?.[i]] as const)
         .some(([block, s]) => !hasMax(block) && block.some(l => !l.off && l.counts) && s?.rounds == null && s?.extra == null)
-      : all.length > max.length && !all.some(l => l.rows.length)
+      : part.clock.mode === 'fortime' ? res[p]?.done == null && !res[p]?.sec : all.length > max.length && !all.some(l => l.rows.length)
     if (blank) out.result.push(p)
   })
   return out

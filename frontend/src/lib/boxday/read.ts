@@ -457,6 +457,7 @@ export function readBoxText(text: string): BoxText {
       // "AMRAP A 5´": its time, which is a clock and no movement
       if (amrap && T('^\\(?\\s*(?:TIME|\\d+)\\s*\\)?$').test(line)) line = 'AMRAP ' + line.replace(/[()]/g, '')
     }
+    line = line.replace(/^(odd|even|impar|par)\s*:\s*/i, '$1) ')
     // "1´) Burpees" in an EMOM, "3. BMU" in a ladder, "1. Burpees" in a list
     const at = /^(\d{1,2}|odd|even|impar|par)\s*[′ª]?((?:\s*(?:-|y|,|and|&)\s*\d{1,2}\s*[′ª]?)*)\s*(?:\)|\.(?!\d))\s*(.+)$/i.exec(line)
     if (at) {

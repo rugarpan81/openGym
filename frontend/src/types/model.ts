@@ -30,6 +30,8 @@ export interface SetRow {
   r?: number | null
   /** Seconds, for timed holds (and cardio minutes are stored as seconds too). */
   sec?: number | null
+  /** Calories a rower, a bike or a ski machine counted (a box's WOD). */
+  cal?: number | null
   /** Metres, for carries and sleds. */
   m?: number | null
   done?: boolean
