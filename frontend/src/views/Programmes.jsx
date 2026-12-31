@@ -12,6 +12,7 @@ import EmptyState from '../components/EmptyState.jsx'
 import { AsideRow, CycleCard, cycleRuns, insteadOfCycle } from '../components/PlanNow.jsx'
 import { createPlanSheet } from '../components/CreatePlan.jsx'
 import { Head } from '../components/wod/parts.jsx'
+import { AwayRow } from '../components/wod/Away.jsx'
 import { MixedRow } from '../components/wod/Mixed.jsx'
 import { asideOf, wodOf } from '../lib/wod/cycle.ts'
 import { Button, NumberField, Row, Section, Stepper, Switch } from '../components/ui.jsx'
@@ -145,6 +146,7 @@ export default function Programmes() {
     {wodOf(S).cycle?.paused && <CycleCard />}
     {asideOf(S) && !wodOf(S).mix && <Section title={t('On hold')}><AsideRow /></Section>}
     <MixedRow />
+    <AwayRow />
     <Button variant="tinted" icon="plus" onClick={createPlanSheet}>{t('Create plan')}</Button>
     <Section title={t('Your programmes')} footer={t('Weight routines that repeat for some weeks, a little harder each week. A gym plan is one of these.')}>
       {list.length ? list.map(p => <Row key={p.id} icon="calendar" title={p.name || t('Programme')} accessory="chevron"

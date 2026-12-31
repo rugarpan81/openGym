@@ -10,6 +10,7 @@ import { goOnCycle } from '../PlanNow.jsx'
 import { Button } from '../ui.jsx'
 import { wodOf, openSlots, progressOf, startWeekNow, cycleCtx } from '../../lib/wod/cycle.ts'
 import { goalName, sessionTitle } from '../../lib/wod/names.ts'
+import { awayOn } from '../../lib/wod/away-days.ts'
 import { wodToday } from '../../lib/wod/routine.ts'
 import { wodSessionSheet } from './SessionSheet.jsx'
 import { WodAsks } from './Feel.jsx'
@@ -26,6 +27,8 @@ export default function WodCard() {
   const today = todayISO()
   // A mixed week has its own card (Mixed.jsx).
   if (w.mix) return null
+  // Away from the box it waits (Away.jsx).
+  if (c?.paused && awayOn(S, today)) return null
   if (!c) {
     const last = w.past[0]
     const fresh = last && last.endedOn >= today

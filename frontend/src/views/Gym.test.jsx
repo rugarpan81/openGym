@@ -71,6 +71,20 @@ it('the first question leads to each way of training, and is not asked again', (
   }
 })
 
+it('who goes to a box ticks the days, and only saving them answers the question', () => {
+  mount(<StartAsk />)
+  click('I go to a box')
+  expect(askStart(S())).toBe(true)
+  const sheet = useUI.getState().sheets.at(-1)
+  act(() => root.unmount()); root = createRoot(host)
+  mount(sheet.render(() => useUI.getState().closeSheet(sheet.id)))
+  expect(host.textContent).toContain('Tick the days you go')
+  click('Mo'); click('We'); click('Save')
+  expect(S().wod.mix.box).toEqual([1, 3])
+  expect(askStart(S())).toBe(false)
+  expect(useUI.getState().sheets.some(x => x.id === sheet.id)).toBe(false)
+})
+
 it('Home offers what comes next only once the eight weeks are over', () => {
   mount(<GymNew />)
   click('Write my plan')

@@ -108,7 +108,7 @@ resultado. Todo con reglas y sin conexión.
   no deja leer el portapapeles.
 - **Metros** (carrera, remo, bici, arrastres): van al historial con el modo `distance` de openGym (`{ m, w }`), sin
   inventar tiempos. «400 m» a secas es carrera. En una ronda a medias cuentan los metros que van antes de una
-  repetición hecha. El shuttle run es un ejercicio propio (`wod-shuttle-run`), aún sin dibujo.
+  repetición hecha. El shuttle run es un ejercicio propio (`wod-shuttle-run`), con su animación.
 - **Calorías** (`{ cal }`, modo `cardio`) y **segundos** (`{ sec }`, modo `time`): también van al historial. En «40″ on, 20″ off»,
   una línea sola sin cifra cuenta los segundos de trabajo. Un «por tiempo» se guarda como terminado, salvo que se marque
   «Se acabó el tiempo».
@@ -245,6 +245,7 @@ Gym visual y solo pueden ir en una versión **no comercial**, a 180 px y con su 
   ciclo; sin sesión, o con pulsación larga, la lista completa: hoy, box, relojes, libre, crear plan, las demás rutinas,
   actividad y recuperación.
 - **Crear plan** (`components/CreatePlan.jsx`): una sola lista, la misma en Inicio, Empezar y Plan. Lo nuevo se añade ahí.
+- **«Voy a un box»** (pregunta inicial y «Crear plan»): `boxDaysSheet`, la semana mixta con otro título. Pide los días de box y lleva a Inicio.
 - **Plan**: el otro botón solo comparte, imprime e importa. Con un ciclo en marcha la semana es suya (`isOurs`) y se
   cambia desde su página, sin «Usar esta rotación».
 - **Mis planes** (`/plan/programmes`, antes «Programas»; `components/PlanNow.jsx`): el plan en marcha, los que están en espera y los
@@ -255,4 +256,11 @@ Gym visual y solo pueden ir en una versión **no comercial**, a 180 px y con su 
   vacíos, así que ningún día se da por perdido. Lo que se elige es el `dayPlan` de ese día. `syncCycle` no pasa de semana con el
   calendario y la semana del programa sigue a las sesiones hechas (`startFor` mueve `startedOn`). Un plan nuevo que
   empiece mientras tanto pasa a ser el de pesas (`syncMixed`). Sin nada planificado, tampoco hay avisos de «hoy toca».
+- **Fuera del box** (`lib/wod/away.ts`, `components/wod/Away.jsx`; en Plan, «Mis planes» y al tocar un día de la semana mixta):
+  `S.wod.away` guarda el primer día fuera y el de vuelta (o ninguno). Esos días no tienen nada planificado (`awayOn` en `day-plan.ts`):
+  el plan no se mueve de su sitio, solo se pausan el ciclo y el programa en marcha. La sesión del día sale de `oneSession` (motor) y es
+  una rutina `wodaway-…` que se borra al volver; el entreno queda en el historial. Al volver, `S.wod.back` da el consejo de Inicio.
+- **Regreso suave** (`lib/wod/back.ts`, una sola regla para el ciclo y el consejo; pendiente de que la vea un entrenador): hasta 4 días sin
+  entrenar, normal; de 5 a 10, el primer día sin marcas (solo consejo); más de 10 (`backDays`), una semana al 20 % menos (`backEase`);
+  más de 21, 30 % menos y 15 % la siguiente (`Cycle.easeNext`). Enfermo o lesionado: el consejo no da cifras.
 - **Progreso → Más**: «WOD: mi evolución», si se ha usado la parte WOD. **Ajustes**: «Mi perfil WOD» junto a Equipo.

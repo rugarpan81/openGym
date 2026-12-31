@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // The clocks on their own: set, started, and nothing left in the history.
+import { makeAwaySession, setAway } from '../lib/wod/away.ts'
 import { setMixed } from '../lib/wod/mixed.ts'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -95,4 +96,25 @@ it('Plan never offers to take the week from the cycle', () => {
   expect(el.textContent).not.toContain('Externally managed')
   expect(btn('Use this rotation')).toBeUndefined()
   expect(btn('Open the cycle')).toBeTruthy()
+})
+it('Home offers a session away from the box, and the plan back on the return', () => {
+  withCycle(); useStore.getState().update(s => { setAway(s, { from: '2026-12-21', back: null, why: null }) }, false); mount(Home)
+  expect(document.querySelector('[data-away-card]').textContent).toContain('No day back yet')
+  expect(document.querySelector('[data-wod-card]')).toBeNull()
+  act(() => useStore.getState().update(s => { makeAwaySession(s, { minutes: 30, kit: { items: ['wall'], u: 'kg' } }) }, false))
+  tap('I am back')
+  expect(document.querySelector('[data-away-card]')).toBeNull()
+  expect(document.querySelector('[data-wod-card]')).not.toBeNull()
+})
+it('Home gives the advice of the return until it is read', () => {
+  useStore.getState().update(s => {
+    s.workouts = [{ id: 'w', d: '2026-12-05', start: 1, end: 2, name: 'x', entries: [] }]
+    s.wod = { ...s.wod, back: { from: '2026-12-06', back: '2026-12-21', why: null } }
+  }, false)
+  mount(Home)
+  const card = () => document.querySelector('[data-back-card]')
+  expect(card().textContent).toContain('15 days away · no training')
+  expect(card().textContent).toContain('take 20% off')
+  tap('Got it')
+  expect(card()).toBeNull()
 })

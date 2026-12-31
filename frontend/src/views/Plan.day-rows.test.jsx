@@ -97,19 +97,19 @@ describe('Plan — Create plan', () => {
 
   it('holds every way to a plan', () => {
     const items = create()
-    expect(items.filter(Boolean).map(i => i.label)).toEqual(['Gym', 'WOD', 'My own plan', 'Load starter plan', 'My plans'])
-    items[0].onClick()
-    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/gym/new', expect.anything())
+    expect(items.filter(Boolean).map(i => i.label)).toEqual(['I go to a box', 'Gym', 'WOD', 'My own plan', 'Load starter plan', 'My plans'])
     items[1].onClick()
-    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/wod/new', expect.anything())
+    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/gym/new', expect.anything())
     items[2].onClick()
+    expect(mocks.nav).toHaveBeenLastCalledWith('/plan/wod/new', expect.anything())
+    items[3].onClick()
     expect(mocks.S.routines).toHaveLength(3)
     expect(mocks.nav).toHaveBeenLastCalledWith('/plan/r/' + mocks.S.routines[2].id, expect.anything())
   })
 
   it('opens the running cycle rather than a second one', () => {
     mocks.S.wod = { cycle: { id: 'c' } }
-    create()[1].onClick()
+    create()[2].onClick()
     expect(mocks.nav).toHaveBeenLastCalledWith('/plan/wod', expect.anything())
   })
 })

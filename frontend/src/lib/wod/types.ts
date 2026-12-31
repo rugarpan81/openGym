@@ -108,6 +108,8 @@ export interface Cycle {
   order: number[]
   /** A softer week after a break: percent taken off. */
   ease?: number
+  /** After a long one, what the week after that one takes off. */
+  easeNext?: number
   /** Paused by hand since this day: nothing on Home, nothing lost. */
   paused?: ISODate
   /** What was answered to the app's proposals, by proposal (adapt.ts Ask id). */
@@ -123,6 +125,22 @@ export interface PastCycle { id: string; goal: Goal; weeks: number; days: number
 export interface MixGym { list: string[][]; at: number; since: number; week: number; key: string | null }
 /** A mixed week (mixed.ts): the usual box weekdays, single days changed, the plans it runs and what was there before. */
 export interface Mix { box: number[]; days: Record<string, 'box' | 'free'>; cycle: boolean; gym: MixGym | null; saved: unknown }
+/** A session made for one day away, and how many were written that day. */
+export interface AwaySession { d: ISODate; minutes: number; kit: Kit; roll: number; session: Session }
+/** Days away from the box (away.ts): the first one, the first one back (null: not known), and why. */
+export interface Trip {
+  from: ISODate
+  back: ISODate | null
+  why: string | null
+  /** It has begun, and what it paused. */
+  on?: boolean
+  cycle?: boolean
+  programme?: boolean
+  now?: AwaySession
+  /** The last sessions trained, for the next one to be another, and how many there were. */
+  past?: Session[]
+  n?: number
+}
 export interface WodState {
   kit: Kit
   kits: NamedKit[]
@@ -131,6 +149,9 @@ export interface WodState {
   last?: { goal: Goal; weeks: number; days: number; minutes: number }
   cycle: Cycle | null
   mix: Mix | null
+  away: Trip | null
+  /** The last trip, for the advice on the return. */
+  back: Trip | null
   past: PastCycle[]
   /** How each session went, by workout id. */
   feels: Record<string, Feel>

@@ -461,6 +461,25 @@ export function generate(setup: Setup, keep?: Wod | null): Session[][] | null {
   return plan
 }
 
+/**
+ * One session on its own, for a day away from the box: strength when there is time and a lift for
+ * the kit, else a WOD that fills the time. `n` were done before it, `before` are the last of them.
+ * A short WOD would leave half the time asked for empty, so it looks again for one that fills it.
+ */
+export function oneSession(setup: Setup, n: number, before: Session[] = []): Session | null {
+  const used = newUsed()
+  for (const s of before) markUsed(used, s)
+  const lifts = budgetOf(setup.minutes).a > 0 && LIFT_TURNS[setup.goal].some(f => pickLift(f, setup.athlete, setup.kit))
+  const type: SessionType = lifts ? 'strength' : n % 2 ? 'engine' : 'mixed'
+  const length = (s: Session): number => sessionMin(s, setup.minutes, lvl(setup.athlete.level))
+  let best: Session | null = null
+  for (let i = 0; i < 12 && !(best && length(best) >= setup.minutes * 0.75); i++) {
+    const s = buildSession({ ...setup, seed: mix(setup.seed, i) }, type, 0, n, WAVE[0]!, false, false, used, { lift: n, skill: n, oly: n, turn: { [type]: n }, fam: {} })
+    if (s && (!best || length(s) > length(best))) best = s
+  }
+  return best
+}
+
 /* ---------- changing what is written ---------- */
 
 const usedAround = (plan: Session[][], w: number, s: number): Used => {

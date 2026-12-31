@@ -3,6 +3,7 @@
 import { todayISO, isoOf } from '../format.ts'
 import { queueNext, pinState, queueLiveOn, loopIds } from '../queue.ts'
 import { dayPick, dayPickList } from '../day-pick.ts'
+import { awayOn } from '../wod/away-days.ts'
 import type { ISODate, Routine, State, Weekday } from '../../types/model.ts'
 import type { NextTrainingDay } from '../../types/history.ts'
 
@@ -40,6 +41,8 @@ export function effectiveRoutineIds(S: State, iso: ISODate, today: ISODate = tod
   }
   const pin = pinState(S, ov, today, iso)
   if (!pin && ov && S.routines.some(r => r.id === ov)) return [ov]
+  // Away from the box the plans wait: only what was picked for that very day.
+  if (awayOn(S, iso)) return pin === 'open' ? [ov as string] : []
   const wd = new Date(iso + 'T12:00:00').getDay()
   // A routine in the loop this app runs has no weekday of its own, whichever segment is running
   // (#1913): its old fixed-week days would otherwise come back beside the rotation.

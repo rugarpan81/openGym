@@ -16,7 +16,7 @@ export default {
   'wod-shuttle-run': {
     n: 'shuttle run (ida y vuelta)',
     d: 'Carreras cortas de ida y vuelta entre dos líneas. En cada giro tocas el suelo con la mano.',
-    s: ['Marca dos líneas a la distancia que pida la sesión, 7,5 o 10 m.', 'Corre de una línea a la otra.', 'Frena antes de la línea, flexiona cadera y rodillas y toca el suelo con la mano.', 'Empuja con la pierna de fuera y vuelve corriendo.', 'Cuenta cada largo que corras.'],
+    s: ['Marca dos líneas a la distancia que pida el entrenamiento, 7,5 o 10 m, y corre de una a otra.', 'Unos tres pasos antes de la línea, empieza a ponerte de lado y frena.', 'Pasa los dos pies al otro lado de la línea, mirando ya hacia donde vas a volver.', 'Dobla caderas y rodillas y toca el suelo con la mano del lado de la pierna de delante.', 'Sal empujando fuerte, levántate poco a poco y vuelve corriendo. Cuenta cada largo que corras.'],
   },
   'wod-plate-g2oh': {
     n: 'disco del suelo a por encima de la cabeza',

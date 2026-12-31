@@ -110,6 +110,19 @@ function swapSheet(i, at) {
 
 const Drills = ({ ids }) => ids.map(id => <span className="wod-drill" key={id}><ExName id={id}>{drillName(id)}</ExName></span>)
 
+/** What a session holds: its WOD, and the blocks around it. */
+export const SessionBody = ({ S, session, ctx, onSwap }) => <>
+  <Whiteboard S={S} session={session} ctx={ctx} onSwap={onSwap} />
+  <div className="sect-b">
+    <div className="wod-blk"><b>{t('Warm-up')}</b><span><Drills ids={session.warm} /><small>{t('Wakes up the joints and muscles you are about to use.')}</small></span></div>
+    {session.strength && <div className="wod-blk"><b>{t('Strength')}</b><span><ExName id={LIFT[session.strength.k].id}>{strengthText(S, session, ctx)}</ExName><small>{t('What makes you stronger. Rest well between sets and stop if your form goes.')}</small></span></div>}
+    {session.skill && <div className="wod-blk"><b>{session.skill.sk ? t('Technique') : t('Accessory')}</b><span>{session.skill.sk && skillName(session.skill.sk) + '. '}
+      {session.skill.sets} × {session.skill.moves.map((d, i) => { const r = realDose(ctx, d, false); return <span key={d.k + i}>{i > 0 && ' + '}{doseText({ k: d.k, n: r.n })} <ExName id={MOVE[d.k].id}>{moveName(d.k)}</ExName>{r.w > 0 && ` (${kg(S, r.w)})`}</span> })}
+      <small>{session.skill.sk ? t('Practice before you are tired. Clean reps count, not speed.') : t('Work the WOD does not cover, to keep the body even.')}</small></span></div>}
+    <div className="wod-blk"><b>{t('Cool-down')}</b><span>{session.cool.length ? <Drills ids={session.cool} /> : t('Easy walk and breathe')}<small>{t('Brings your pulse down and loosens what you worked.')}</small></span></div>
+  </div>
+</>
+
 function SessionSheet({ i: first, close, open }) {
   const S = useStore(s => s.S)
   const w = wodOf(S)
@@ -138,15 +151,7 @@ function SessionSheet({ i: first, close, open }) {
     </button>}
     {session.kit && session.swaps?.length > 0 && <p className="wod-note"><Icon name="swap" /><span>{session.swaps.map(x => `${anyName(x.from)} → ${anyName(x.to)}`).join(' · ')}</span></p>}
     {!state && wodToday(session, ctx).bench && <p className="wod-note"><Icon name="flag" /><span>{c.w === 0 ? t('Benchmark: you do it again in the last week, exactly the same, to see what changed. Change anything in it and it is not compared.') : t('Benchmark: exactly as you did it before. Change anything in it and it is not compared.')}</span></p>}
-    <Whiteboard S={S} session={session} ctx={ctx} onSwap={state ? null : k => swapSheet(first, k)} />
-    <div className="sect-b">
-      <div className="wod-blk"><b>{t('Warm-up')}</b><span><Drills ids={session.warm} /><small>{t('Wakes up the joints and muscles you are about to use.')}</small></span></div>
-      {session.strength && <div className="wod-blk"><b>{t('Strength')}</b><span><ExName id={LIFT[session.strength.k].id}>{strengthText(S, session, ctx)}</ExName><small>{t('What makes you stronger. Rest well between sets and stop if your form goes.')}</small></span></div>}
-      {session.skill && <div className="wod-blk"><b>{session.skill.sk ? t('Technique') : t('Accessory')}</b><span>{session.skill.sk && skillName(session.skill.sk) + '. '}
-        {session.skill.sets} × {session.skill.moves.map((d, i) => { const r = realDose(ctx, d, false); return <span key={d.k + i}>{i > 0 && ' + '}{doseText({ k: d.k, n: r.n })} <ExName id={MOVE[d.k].id}>{moveName(d.k)}</ExName>{r.w > 0 && ` (${kg(S, r.w)})`}</span> })}
-        <small>{session.skill.sk ? t('Practice before you are tired. Clean reps count, not speed.') : t('Work the WOD does not cover, to keep the body even.')}</small></span></div>}
-      <div className="wod-blk"><b>{t('Cool-down')}</b><span>{session.cool.length ? <Drills ids={session.cool} /> : t('Easy walk and breathe')}<small>{t('Brings your pulse down and loosens what you worked.')}</small></span></div>
-    </div>
+    <SessionBody S={S} session={session} ctx={ctx} onSwap={state ? null : k => swapSheet(first, k)} />
     {!state ? <div className="wod-acts">
       <Button variant="primary" icon="play" disabled={!!S.active} onClick={start}>{t('Start session')}</Button>
       {S.active && <p className="small muted" style={{ textAlign: 'center' }}>{t('Finish the current workout first.')}</p>}

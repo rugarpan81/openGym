@@ -60,7 +60,7 @@ export function kitPresets(S) {
 const itemsKey = kit => JSON.stringify(kit.items.slice().sort())
 export const kitLabel = (S, kit) => kitPresets(S).find(p => itemsKey(p.kit) === itemsKey(kit))?.name || (kit.items.length ? tn('{0} item', '{0} items', kit.items.length) : t('Nothing, just me'))
 
-function KitToday({ start, onDone, close }) {
+function KitToday({ start, onDone, note, close }) {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const [kit, setKit] = useState(start)
@@ -75,7 +75,7 @@ function KitToday({ start, onDone, close }) {
   }
   return <>
     <h3>{t('What do you have today?')}</h3>
-    <p className="small muted" style={{ margin: '0 0 12px' }}>{t('Only this session changes. The rest of the cycle stays as it is.')}</p>
+    <p className="small muted" style={{ margin: '0 0 12px' }}>{note || t('Only this session changes. The rest of the cycle stays as it is.')}</p>
     <div className="chips fit" style={{ marginBottom: 12 }}>{presets.map(p => <button key={p.id} type="button" className={'chip nocap' + (itemsKey(p.kit) === same ? ' on' : '')}
       onClick={() => { setKit(p.kit); setVer(v => v + 1) }}>{p.name}</button>)}</div>
     <div className="sect-b"><KitEditor key={ver} kit={kit} onChange={setKit} idBase="today" /></div>
@@ -86,4 +86,4 @@ function KitToday({ start, onDone, close }) {
     <div className="wod-acts"><Button variant="primary" onClick={() => { close(); onDone(kit) }}>{t('Use this today')}</Button></div>
   </>
 }
-export const kitTodaySheet = (start, onDone) => useUI.getState().openSheet(close => <KitToday start={start} onDone={onDone} close={close} />)
+export const kitTodaySheet = (start, onDone, note) => useUI.getState().openSheet(close => <KitToday start={start} onDone={onDone} note={note} close={close} />)

@@ -58,7 +58,7 @@ describe('the start picker (#930)', () => {
     expect(useUI.getState().sheets).toHaveLength(0)
     startPickerSheet(); renderTop()
     click('Create plan')
-    expect(menus.at(-1).items.map(i => i.label).slice(0, 2)).toEqual(['Gym', 'WOD'])
+    expect(menus.at(-1).items.map(i => i.label).slice(0, 3)).toEqual(['I go to a box', 'Gym', 'WOD'])
   })
   it('logs an activity or recovery for today (#1545), so a rotation reaches them from Home too', () => {
     act(() => useStore.getState().update(s => { s.scheduleMode = 'rotation' }))

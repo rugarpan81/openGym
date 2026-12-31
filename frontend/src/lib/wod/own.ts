@@ -25,16 +25,13 @@ export const OWN_EXERCISES: CatalogueExercise[] = [
     desc: 'You take a plate from the floor to overhead in one go. It works the legs, hips and shoulders and raises the heart rate.',
     st: ['Stand with the plate on its edge between your feet and hold it by the sides.', 'Bend your hips and knees with a flat back.', 'Stand up strongly and keep the plate close to your body.', 'Turn it over in front of your chest.', 'Press it overhead until your arms are straight, then bring it back down the same way.'],
   },
+  {
+    id: 'wod-shuttle-run', n: 'shuttle run', bp: 'cardio', eq: 'body weight', tg: 'cardiovascular system', mg: 'quadriceps',
+    sm: ['quadriceps', 'hamstrings', 'calves', 'glutes'], cat: 'cardio', aliases: ['shuttle sprint'],
+    desc: 'Short runs back and forth between two lines. You touch the floor with your hand at every turn.',
+    st: ['Mark two lines at the distance the session asks for, 7.5 or 10 m, and run from one to the other.', 'Some three steps before the line, start to turn sideways and slow down.', 'Take both feet over the line, already facing back the way you came.', 'Bend your hips and knees and touch the floor with the hand on the side of your front leg.', 'Push off hard, come up little by little and run back. Count every length you run.'],
+  },
 ].map(e => ({ ...e, img: e.id + '.webp', gif: e.id + '.webp' }))
-
-const DRAWN = OWN_EXERCISES.map(e => e.id)
-// No drawing of its own yet: it shows the plain tile, like an exercise somebody made without a picture.
-OWN_EXERCISES.push({
-  id: 'wod-shuttle-run', n: 'shuttle run', bp: 'cardio', eq: 'body weight', tg: 'cardiovascular system', mg: 'quadriceps',
-  sm: ['quadriceps', 'hamstrings', 'calves', 'glutes'], cat: 'cardio', aliases: ['shuttle sprint'],
-  desc: 'Short runs back and forth between two lines. You touch the floor with your hand at every turn.',
-  st: ['Mark two lines at the distance the session asks for, 7.5 or 10 m.', 'Run from one line to the other.', 'Slow down before the line, bend your hips and knees and touch the floor with your hand.', 'Push off with the outside leg and run back.', 'Count every length you run.'],
-} as CatalogueExercise)
 
 /** What a box calls some of the catalogue's exercises, so that the search finds them by it. */
 export const BOX_NAMES: Record<string, string[]> = {
@@ -43,7 +40,7 @@ export const BOX_NAMES: Record<string, string[]> = {
 
 // The catalogue's exercises that show our animation in place of theirs.
 const REDRAWN = ['5287', '1520']
-const OURS = new Set([...DRAWN, ...REDRAWN])
+const OURS = new Set([...OWN_EXERCISES.map(e => e.id), ...REDRAWN])
 
 /** The file of our own drawing for this exercise, or null where the catalogue's shows. */
 export const ownStill = (id: string): string | null => (OURS.has(id) ? OWN_BASE + id + '-still.webp' : null)

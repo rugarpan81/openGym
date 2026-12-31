@@ -34,12 +34,14 @@ import { recoveryDays } from '../lib/recovery-sessions.js'
 import { weighInAt } from '../lib/bodyweight.js'
 import WeightRate from '../components/WeightRate.jsx'
 import WodCard from '../components/wod/WodCard.jsx'
+import AwayCard from '../components/wod/Away.jsx'
 import MixedCard, { mixDaySheet } from '../components/wod/Mixed.jsx'
 import BoxLink from '../components/boxday/BoxLink.jsx'
 import GymCard from '../components/gym/GymCard.jsx'
 import { isOurs, openSlots, slotOfRoutine, wodOf } from '../lib/wod/cycle.ts'
 import { programmeChip } from '../lib/programmes.js'
 import { SeasonDeco } from '../components/Seasonal.jsx'
+import { awayOn } from '../lib/wod/away-days.ts'
 import { isBoxDay } from '../lib/wod/mixed.ts'
 import { WrappedHomeCard } from '../components/WrappedEntry.jsx'
 import { DeloadCard } from '../components/DeloadCard.jsx'
@@ -104,7 +106,7 @@ export default function Home() {
     const eff = effectiveRoutineIds(S, iso).length > 0, ovr = S.dayPlan[iso] !== undefined, done = doneDays.has(iso)
     // A day off with a note (#261) reads as excused, not as a plan that went by.
     // Activities (blue) and recovery sessions (teal) match the month calendar (sheets.jsx).
-    const dot = done ? ' done' : dayNoteOf(S, iso) ? ' noted' : actDays.has(iso) ? ' sport' : recDays.has(iso) ? ' recov' : ovr && eff ? ' ovr' : eff || (mix && iso >= todayISO() && isBoxDay(mix, iso)) ? ' plan' : ''
+    const dot = done ? ' done' : dayNoteOf(S, iso) ? ' noted' : actDays.has(iso) ? ' sport' : recDays.has(iso) ? ' recov' : ovr && eff ? ' ovr' : eff || (mix && iso >= todayISO() && isBoxDay(mix, iso) && !awayOn(S, iso)) ? ' plan' : ''
     strip.push(<div key={i} className={'wday' + (iso === todayISO() ? ' today' : '')} {...tappable(() => (mix && iso >= todayISO() ? mixDaySheet(iso) : dayOverrideSheet(iso)))}>
       <div className="lbl">{t(DAYS[d.getDay()])}</div><div className="num">{d.getDate()}</div><div className={'dot' + dot} /></div>)
   }
@@ -181,17 +183,18 @@ export default function Home() {
       <button className="iconbtn" data-tour="settings-gear" onClick={() => nav('/settings')} aria-label={trouble ? t('Settings') + ', ' + t('Connection problem') : t('Settings')}><Icon name="gear" />{trouble && <span className="tab-dot" aria-hidden="true" />}</button>
     </div>
     <TrainerNotice />
+    <AwayCard />
     <WodCard />
     <MixedCard />
     <GymCard />
-    {!S.routines.length && !S.active && (
+    {!S.routines.length && !S.active && !mix && (
       <div className="card">
         <CardHead icon="calendar" title={t('How do you want to train?')} sub={t('You can change it whenever you like.')} />
         <div className="list menu-list">{planWays(S).map(w => <Row key={w.icon} icon={w.icon} title={w.label} subtitle={w.sub} accessory="chevron" onClick={w.onClick} />)}</div>
       </div>
     )}
     {/* Right under what starts today: the cycle's card, or the week's when there is no cycle. */}
-    {(cycle || !S.routines.length) && <BoxLink plans={S.routines.length > 0} />}
+    {(cycle || mix || !S.routines.length) && <BoxLink plans={S.routines.length > 0 || !!mix} />}
 
     <div className="card">
       {/* A running programme (lib/programmes.js) wrote this week's plan: where it stands, one tap from its screen. */}

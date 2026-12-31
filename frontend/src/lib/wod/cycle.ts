@@ -27,8 +27,9 @@ import type { LoadCtx } from './load.ts'
 import { sessionRoutine, realDose } from './routine.ts'
 import { NO_ADAPT, adaptOf, lightWeekSooner } from './adapt.ts'
 import type { Adapt } from './adapt.ts'
+import { LONG_BREAK, LONG_NEXT, easeFor } from './back.ts'
 import { BENCH, TEST_ID, benchWod, canDo, entriesOf, weightOf } from './bench.ts'
-import type { Athlete, Cycle, Feel, Goal, Kit, LogRow, Mix, MixGym, PastCycle, Prefs, Session, Setup, Wod, WodDoc, WodState } from './types.ts'
+import type { Athlete, Cycle, Feel, Goal, Kit, LogRow, Mix, MixGym, PastCycle, Prefs, Session, Setup, Trip, Wod, WodDoc, WodState } from './types.ts'
 
 const clone = <T>(v: T): T => (v == null ? v : JSON.parse(JSON.stringify(v)) as T)
 const LOG_MAX = 80
@@ -48,6 +49,12 @@ function mixOf(v: unknown): Mix | null {
     box: m.box, days: obj(m.days) as Mix['days'], cycle: m.cycle === true, saved: m.saved ?? null,
     gym: list.length ? { list, at: range(g.at, 0, list.length - 1, 0), since: Number(g.since) || 0, week: range(g.week, 1, 99, 1), key: g.key ?? null } : null,
   }
+}
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+function tripOf(v: unknown): Trip | null {
+  const x = obj(v) as Partial<Trip>
+  if (!DATE.test(String(x.from))) return null
+  return { ...x, from: x.from!, back: DATE.test(String(x.back)) ? x.back! : null, why: typeof x.why === 'string' ? x.why : null, past: Array.isArray(x.past) ? x.past : [] }
 }
 /** S.wod read whole: every part that is missing or malformed at its default. Never writes. */
 export function wodOf(S: WodDoc | null | undefined): WodState {
@@ -70,6 +77,8 @@ export function wodOf(S: WodDoc | null | undefined): WodState {
     ...(w.last ? { last: w.last } : {}),
     cycle: c && typeof c === 'object' && Array.isArray(c.plan) && c.plan[c.w] ? c : null,
     mix: mixOf(w.mix),
+    away: tripOf(w.away),
+    back: tripOf(w.back),
     past: Array.isArray(w.past) ? w.past : [],
     feels: obj(w.feels) as Record<string, Feel>,
     tests: obj(w.tests) as Record<string, string>,
@@ -101,7 +110,7 @@ export const hasStrength = (s: Session | undefined): boolean => !!s?.strength
 
 const log = (c: Cycle, row: Omit<LogRow, 'w'> & { w?: number }): void => { c.log = [...c.log, { w: c.w, ...row }].slice(-LOG_MAX) }
 export const addDays = (iso: ISODate, n: number): ISODate => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-const daysBetween = (a: ISODate, b: ISODate): number => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000)
+export const daysBetween = (a: ISODate, b: ISODate): number => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000)
 export const ridsOf = (w: Workout): unknown[] => (Array.isArray(w.routineIds) ? w.routineIds : w.routineId ? [w.routineId] : [])
 
 /* ---------- the benchmarks ---------- */
@@ -393,6 +402,8 @@ function nextWeek(s: WodDoc, c: Cycle, weekOf: ISODate, startsOn: ISODate, today
   c.weekOf = weekOf
   c.since = now
   delete c.ease
+  if (c.easeNext) c.ease = c.easeNext
+  delete c.easeNext
   const week = c.plan[c.w]!
   c.order = week.map((_, i) => i)
   if (strong.length >= 2 && strong.slice(-2).every(x => x !== 'done')) {
@@ -411,7 +422,7 @@ export function needsSync(S: WodDoc, today: ISODate = todayISO()): boolean {
   if (doneNow(S, c).length || !openSlots(c).length) return true
   if (weekKey(today, weekStartOf(S)) > c.weekOf) return true
   if (isOurs(S, c) === !!w.mix) return true
-  return !c.ease && daysBetween(lastTrained(S, c, today), today) > w.prefs.backDays
+  return easeFor(w.prefs, daysBetween(lastTrained(S, c, today), today)) > (c.ease || 0)
 }
 
 /**
@@ -443,19 +454,22 @@ export function syncCycle(s: WodDoc, today: ISODate = todayISO(), now = Date.now
       for (const i of openSlots(c)) { c.state[slotKey(c.w, i)] = { st: 'miss', d: today }; log(c, { d: today, k: 'miss', s: i }) }
       nextWeek(s, c, cal, today, today, now)
       const after = wodOf(s)
-      if (after.cycle && gapBefore > after.prefs.backDays) softStart(s, after.prefs.backEase, today)
+      const ease = easeFor(after.prefs, gapBefore)
+      if (after.cycle && ease > (after.cycle.ease || 0)) softStart(s, ease, today, gapBefore)
       return
     }
     c.weekOf = cal
   }
   saveWod(s, { cycle: c })
-  if (!c.ease && gapBefore > w.prefs.backDays) { softStart(s, w.prefs.backEase, today); return }
+  const ease = easeFor(w.prefs, gapBefore)
+  if (ease > (c.ease || 0)) { softStart(s, ease, today, gapBefore); return }
   if (isOurs(s, c) === !!w.mix) writeWeek(s, today, today)
   else if (learnt) writeWeek(s, today)
 }
-function softStart(s: WodDoc, ease: number, today: ISODate): void {
+export function softStart(s: WodDoc, ease: number, today: ISODate, gap: number): void {
   const c = clone(wodOf(s).cycle!)
   c.ease = ease
+  if (gap > LONG_BREAK) c.easeNext = LONG_NEXT
   log(c, { d: today, k: 'ease', t: String(ease) })
   saveWod(s, { cycle: c })
   writeWeek(s, today, today)

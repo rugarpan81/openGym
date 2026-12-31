@@ -18,6 +18,7 @@ import { weekTally, queueOf } from './queue.ts'
 import { scheduleModeOf } from './rotation.js'
 import { weekKey, weekStartOf, todayISO } from './format.ts'
 import { effectiveRoutineIds } from './history.ts'
+import { awayOn } from './wod/away-days.ts'
 
 export const WEEK_TARGET_MAX = 7
 
@@ -29,7 +30,7 @@ export function weekTargetOf(S) {
 
 /** `{ left, of, done }` for the week `today` is in, or null when there is no plan to count down. */
 export function workoutsLeft(S, today = todayISO()) {
-  if (!S) return null
+  if (!S || awayOn(S, today)) return null
   const st = { ...S, routines: S.routines || [], workouts: S.workouts || [], week: S.week || {} }
   const q = queueOf(st)
   const managed = !!q && !!st.rotation && q.rotationId === st.rotation.id

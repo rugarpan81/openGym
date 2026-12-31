@@ -35,6 +35,7 @@ import {
 import { isOn } from '../lib/modules.js'
 import { createPlanSheet, newRoutine } from '../components/CreatePlan.jsx'
 import { isOurs, wodOf } from '../lib/wod/cycle.ts'
+import { AwayRow } from '../components/wod/Away.jsx'
 import { MixedRow } from '../components/wod/Mixed.jsx'
 import { goalName } from '../lib/wod/names.ts'
 import { groupRoutines, folderOpen, setFolderOpen } from '../lib/routine-folders.js'
@@ -212,6 +213,7 @@ export default function Plan() {
       // Its days are chosen one by one: a weekday or a loop set here would be taken for a new gym plan.
       : wodOf(S).mix ? <MixedRow />
       : <Schedule S={S} update={update} nav={nav} mode={mode} />}
+    {view === 'schedule' && <AwayRow />}
   </div>
 }
 

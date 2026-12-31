@@ -59,6 +59,7 @@ import { exitWorkoutEdit, beginWorkout, bwSheet, finishWorkoutNow, confirmSheet 
 import { BrandMark } from './components/BrandLogo.jsx'
 import TabBar from './components/TabBar.jsx'
 import { needsSync, syncCycle } from './lib/wod/cycle.ts'
+import { needsAway, syncAway } from './lib/wod/away.ts'
 import { needsMix, syncMixed } from './lib/wod/mixed.ts'
 import { askStart } from './lib/gym/plan.ts'
 import { startOrPreview, startPickerSheet } from './components/StartSheets.jsx'
@@ -187,6 +188,11 @@ function Shell() {
   // A running WOD cycle (lib/wod/cycle.ts) follows the log and the calendar: after a workout, on a
   // new day, and when a sync brings one from another device.
   const day = todayISO()
+  // Days away first: the plans pause on the first one, before the calendar moves them on.
+  useEffect(() => {
+    if (!ready || !S.wod?.away || !needsAway(useStore.getState().S)) return
+    useStore.getState().update(s => { syncAway(s) })
+  }, [ready, day, S.wod, S.active])
   useEffect(() => {
     if (!ready || !S.wod?.cycle || !needsSync(useStore.getState().S)) return
     useStore.getState().update(s => { syncCycle(s) })
