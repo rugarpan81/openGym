@@ -23,6 +23,11 @@ export default {
     d: 'Llevas un disco del suelo a por encima de la cabeza de una vez. Trabaja piernas, cadera y hombros, y sube las pulsaciones.',
     s: ['De pie, con el disco de canto entre los pies, agárralo por los lados.', 'Dobla la cadera y las rodillas con la espalda recta.', 'Levántate con fuerza y lleva el disco pegado al cuerpo.', 'Dale la vuelta delante del pecho.', 'Empújalo por encima de la cabeza hasta estirar los brazos y bájalo por el mismo camino.'],
   },
+  'wod-one-db-hang-cj': {
+    n: 'cargada colgado y envión con una mancuerna',
+    d: 'Llevas una mancuerna desde colgado hasta el hombro y de ahí arriba, con un solo brazo. Trabaja piernas, cadera y hombros.',
+    s: ['De pie, con la mancuerna colgando de una mano al lado del muslo.', 'Lleva la cadera atrás con la espalda recta hasta que la mancuerna quede a medio muslo o algo más abajo.', 'Levántate con fuerza y el brazo estirado, encoge el hombro y lleva la mancuerna pegada al cuerpo.', 'Métete debajo, recíbela en el hombro con las rodillas dobladas y ponte de pie.', 'Dobla un poco las rodillas, empuja con las piernas y métete debajo con el brazo bloqueado arriba.', 'Ponte de pie con el brazo estirado. Baja al hombro y luego a colgado, y cambia de mano cuando toque.'],
+  },
   5287: { d: 'Llevas la barra del suelo a los hombros en un solo gesto y la recibes en una sentadilla frontal. Trabaja la fuerza explosiva de todo el cuerpo.' },
   1520: { d: 'Un clean que empieza de pie, con la barra en los muslos. Trabaja el golpe de cadera y la recepción en sentadilla.' },
   // Cardio

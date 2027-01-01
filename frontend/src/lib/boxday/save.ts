@@ -10,6 +10,7 @@ import { EXIDX } from '../exercises.ts'
 import { importId } from '../import-csv.js'
 import { withMeaning } from '../dumbbells.ts'
 import { workoutVolume } from '../history.ts'
+import { syncSideAggregate } from '../workout-model.ts'
 import { buildCompletedWorkout } from '../finish-workout.ts'
 import { backfillStart } from '../backfill.js'
 import { todayISO } from '../format.ts'
@@ -229,6 +230,14 @@ const noKilos = (l: Line): boolean => !!l.id && !l.kg.length && EXIDX[l.id]?.eq 
 /** The session's name in the history: the WOD's own, or null for "Box WOD". */
 export const nameOf = (day: BoxText): string | null => day.parts.find(p => p.kind === 'wod' && p.title)?.title.slice(0, 80) || null
 
+// shortcut: only the exercise that is always one dumbbell; the others when the text says how many hands ("2 DB Snatch" is the one arm snatch too).
+const BY_SIDE = 'wod-one-db-hang-cj'
+/** Half the reps with each hand; the odd one goes to the left, then to the right. */
+const bySide = (rows: SetRow[]): SetRow[] => rows.map((x, i) => {
+  const r = x.r || 0, more = Math.ceil(r / 2), side = (n: number) => ({ w: x.w || 0, r: n, done: true })
+  return syncSideAggregate({ ...x, sides: { L: side(i % 2 ? r - more : more), R: side(i % 2 ? more : r - more) } })
+})
+
 export interface BoxSave { name: string; d: string; min: number; now?: number }
 export function buildBoxWorkout(S: LogProfile, draft: Draft, { name, d, min, now = Date.now() }: BoxSave): BuiltWorkout {
   const day = readBoxText(draft.text)
@@ -254,6 +263,7 @@ export function buildBoxWorkout(S: LogProfile, draft: Draft, { name, d, min, now
       mine.set(l.id + mode, entry)
       entries.push(entry)
     }
+    for (const e of mine.values()) if (e.id === BY_SIDE && e.sets[0]!.r) { e.sets = bySide(e.sets); e.target = { ...e.target, side: true } }
     return { kind: part.kind, title: part.title, clock: part.clock, blocks: part.blocks.map(b => b.label), res: draft.res[p] || {}, lines: blocks.flatMap((block, b) => block.map(l => ({ b, opt: l.opt, id: l.id, ...(l.off ? { off: true as const } : {}), ...(l.move.lead ? { lead: l.move.lead } : {}) }))) }
   })
   const today = todayISO()

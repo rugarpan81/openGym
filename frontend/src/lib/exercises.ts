@@ -485,7 +485,7 @@ const nearWord = (a: string, b: string) => cached('n', a, b, () => nearWordUncac
 // Gym shorthand and spellings people type, each read as the words the catalogue uses. A query
 // token matches when it or any of its expansions does; the expansions are phrases (all words).
 const SYNONYMS: Record<string, string[]> = {
-  db: ['dumbbell'], dbs: ['dumbbell'], bb: ['barbell'], kb: ['kettlebell'], kbs: ['kettlebell'],
+  '&': ['and'], db: ['dumbbell'], dbs: ['dumbbell'], bb: ['barbell'], kb: ['kettlebell'], kbs: ['kettlebell'],
   ez: ['ez barbell'], sm: ['smith'], bw: ['body weight'], bodyweight: ['body weight'],
   ohp: ['overhead press', 'shoulder press', 'military press'], rdl: ['romanian deadlift'],
   sldl: ['stiff leg deadlift'], dl: ['deadlift'], bp: ['bench press'], skullcrusher: ['lying triceps extension', 'skull crusher'],

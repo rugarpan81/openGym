@@ -31,6 +31,12 @@ export const OWN_EXERCISES: CatalogueExercise[] = [
     desc: 'Short runs back and forth between two lines. You touch the floor with your hand at every turn.',
     st: ['Mark two lines at the distance the session asks for, 7.5 or 10 m, and run from one to the other.', 'Some three steps before the line, start to turn sideways and slow down.', 'Take both feet over the line, already facing back the way you came.', 'Bend your hips and knees and touch the floor with the hand on the side of your front leg.', 'Push off hard, come up little by little and run back. Count every length you run.'],
   },
+  {
+    id: 'wod-one-db-hang-cj', n: 'one arm dumbbell hang clean and jerk', bp: 'full body', eq: 'dumbbell', tg: 'glutes', mg: 'quadriceps',
+    sm: ['quadriceps', 'hamstrings', 'front delts', 'triceps', 'upper back', 'core'], cat: 'olympic', aliases: ['one dumbbell hang clean and jerk', '1 db hang clean and jerk', 'alternating db hang clean and jerk', 'hang c&j'],
+    desc: 'You take one dumbbell from the hang to your shoulder and then overhead, with one arm. It works the legs, hips and shoulders.',
+    st: ['Stand with the dumbbell hanging from one hand beside your thigh.', 'Push your hips back with a flat back until the dumbbell is at mid-thigh or a little lower.', 'Stand up hard with a straight arm, shrug, and keep the dumbbell close to your body.', 'Get under it and catch it on your shoulder with your knees bent, then stand up.', 'Bend your knees a little, drive up and get under the dumbbell with your arm locked overhead.', 'Stand up with your arm straight. Lower it to your shoulder, then to the hang, and change hands when your set asks for it.'],
+  },
 ].map(e => ({ ...e, img: e.id + '.webp', gif: e.id + '.webp' }))
 
 /** What a box calls some of the catalogue's exercises, so that the search finds them by it. */

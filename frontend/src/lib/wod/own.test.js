@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { EXDB, EXIDX, CATALOGUE, imgSrc, gifSrc, isVideoSrc, isBuiltinEx } from '../exercises.ts'
+import { EXDB, EXIDX, CATALOGUE, isOneLimb, searchExercises, imgSrc, gifSrc, isVideoSrc, isBuiltinEx } from '../exercises.ts'
 import { muscleWeightsOf } from '../muscles.ts'
 import { matchName } from '../boxday/names.ts'
 import es from '../../locales-wod/exercises-es.js'
@@ -49,11 +49,19 @@ describe('our own exercises and animations', () => {
     is('wod-chest-to-bar', 'C2B', 'Chest to Bar', 'CTB', 'Chest To Bar Pull Ups')
     is('wod-burpee-over-bar', 'Burpees Over the Bar', 'Burpee over bar', 'Bar Facing Burpees', 'Burpee Bar Facing')
     is('wod-plate-g2oh', 'Plate Ground To Overhead', 'Plate G2OH', 'G2OH plate')
+    is('wod-one-db-hang-cj', 'One Dumbbell Hang Clean and Jerk', '1 DB Hang Clean & Jerk', 'Single Arm DB Hang Clean and Jerk', 'Alt. DB Hang C&J', 'One Dumbbell Hang Power Clean and Jerk')
+    is('4377', 'DB Hang Clean and Jerk', '2 DB Hang Clean and Jerk', 'Alternating Double DB Hang Clean and Jerk')
+    is('4740', 'Dumbbell Hang Power Clean and Jerk')
     is('5287', 'Squat Clean')
     is('1520', 'Hang Clean', 'Hang Squat Clean')
     expect(matchName('Medball Ground to Overhead').id).toBeNull()
     expect(matchName('Burpee over line')).toEqual({ id: '1160', near: true })
     expect(matchName('Burpee over DB').id).toBe('10182')
     expect(matchName('Hang Power Clean').id).toBe('5704')
+  })
+  it('one dumbbell from the hang is logged by sides and found by what a box calls it', () => {
+    expect(isOneLimb('wod-one-db-hang-cj')).toBe(true)
+    for (const q of ['one dumbbell hang clean and jerk', 'single arm db hang clean & jerk', '1 db hang clean and jerk']) expect(searchExercises(CATALOGUE, q).map(e => e.id), q).toContain('wod-one-db-hang-cj')
+    expect(searchExercises(CATALOGUE, 'hang clean & jerk').map(e => e.id)).toContain('4377')
   })
 })

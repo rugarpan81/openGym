@@ -108,7 +108,8 @@ resultado. Todo con reglas y sin conexión.
   no deja leer el portapapeles.
 - **Metros** (carrera, remo, bici, arrastres): van al historial con el modo `distance` de openGym (`{ m, w }`), sin
   inventar tiempos. «400 m» a secas es carrera. En una ronda a medias cuentan los metros que van antes de una
-  repetición hecha. El shuttle run es un ejercicio propio (`wod-shuttle-run`), con su animación.
+  repetición hecha. El shuttle run es un ejercicio propio (`wod-shuttle-run`), con su animación. También lo es el hang clean and jerk
+  con una mancuerna (`wod-one-db-hang-cj`), que se anota por lado: el del catálogo es con dos.
 - **Calorías** (`{ cal }`, modo `cardio`) y **segundos** (`{ sec }`, modo `time`): también van al historial. En «40″ on, 20″ off»,
   una línea sola sin cifra cuenta los segundos de trabajo. Un «por tiempo» se guarda como terminado, salvo que se marque
   «Se acabó el tiempo».

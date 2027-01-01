@@ -126,6 +126,7 @@ const ROWS: Row[] = [
   [/shoulders? to over ?head|\bs2oh?\b|\bstoh?\b|\bsht?oh?t?h?\b/, '1200', { db: '1700', kb: '0540', near: true }],
   [/devil/, '4164'],
   [/cluster/, '5192'],
+  [/^(db|dumbbell)s? hang power (clean|c) (and )?j(erk)?s?$/, '4740'],
   [/hang.*clean (and )?(jerk|press)|hang c and j/, '5122', { db: '4377', kb: '4542', near: true }],
   [/clean (and )?jerk|\bc ?and ?j\b|\bcj\b|dos tiempos/, '5122', { db: '4439', kb: '4542' }],
   [/^hang power$/, '1520', { db: '4739', near: true }],
@@ -257,6 +258,8 @@ export function matchName(raw: string, heavy = 0): Match {
   const named = bellIn(p)
   // "Machine", "Cal erg": the box leaves it open, so which one is asked
   if (/^(sprint )?(cals? )?(erg|machines?|erg machines?|cardio)( cals?)?$/.test(p)) return { id: null, others: ['1161', '2142', '2138', '3893'].filter(real) }
+  // How many dumbbells is among the words left out above, and here it is another exercise
+  if (named === 'db' && /hang .*(clean (and )?jerk|\bc and j\b)/.test(p) && /\b(one|single|1|alt\w*|una?)\b/i.test(raw) && !/\b(two|2|double|dual|dos)\b/i.test(raw)) return { id: 'wod-one-db-hang-cj' }
   const rows = /sandbag|\bsaco\b/.test(p) ? BAG : ROWS
   const row = rows.find(r => r[0].test(p))
   if (row) {

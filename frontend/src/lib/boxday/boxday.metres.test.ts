@@ -26,6 +26,12 @@ it('knows a shuttle run from a run, and a bar muscle-up however it is written', 
   for (const x of ['5 RMU', '5 Ring MU', '5 Ring Muscle Ups']) expect(one(x), x).toEqual(['0631', 5, 'reps'])
   for (const q of ['BMU', 'bar muscle up']) expect(EXDB_BY_SCORE(q), q).toBe('0558')
 })
+it('files one dumbbell half with each hand, and keeps the reps of the board', () => {
+  const [e] = file('WOD For Time\n2 rounds:\n11 One Dumbbell Hang Clean and Jerk (25/15)', {}).entries
+  expect(e).toMatchObject({ id: 'wod-one-db-hang-cj', target: { side: true } })
+  expect(e!.sets.map(s => [s.w, s.r, s.done, (s.sides as never as Record<string, { r: number }>).L!.r, (s.sides as never as Record<string, { r: number }>).R!.r])).toEqual([[25, 11, true, 6, 5], [25, 11, true, 5, 6]])
+  expect(file('WOD For Time\n2 rounds:\n10 DB Hang Clean and Jerk (25/15)', {}).entries[0]!.sets[0]!.sides).toBeUndefined()
+})
 it('files calories, seconds, and the work of a clock that says no figure', () => {
   expect(got(file('WOD: AMRAP 12\n15/12 Cal Row\n10 Burpees\n20 cal Ski', { res: { 0: { scores: [{ rounds: 2, extra: 5 }] } } }))).toEqual([['1161', '15 cal 15 cal 5 cal'], ['1160', '10 10'], ['2142', '20 cal 20 cal']])
   expect(exerciseHistory({ ...S(), workouts: [file('WOD: 2 rounds for time\n15 Cal Row', {})] } as never, '1161')).toMatchObject({ metric: 'cal', best: 30 })
