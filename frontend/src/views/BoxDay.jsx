@@ -11,8 +11,8 @@ import { appendLoggedWorkout, findDuplicate } from '../lib/log-workout.ts'
 import { MAX_DURATION_MIN } from '../lib/workout-date.ts'
 import { readBoxText, TEXT_MAX } from '../lib/boxday/read.ts'
 import { clipboardText } from '../lib/boxday/paste.ts'
-import { buildBoxWorkout, emptyDraft, hasMax, keepDraft, linesOf, loadDraft, nameOf, recall, scoresIn, unsaid } from '../lib/boxday/save.ts'
-import { confirmSheet, exercisePicker, menuSheet } from '../sheets.jsx'
+import { buildBoxWorkout, emptyDraft, hasMax, keepDraft, linesOf, loadDraft, nameOf, recall, scoresIn } from '../lib/boxday/save.ts'
+import { confirmSheet, exercisePicker } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import DateField from '../components/DateField.jsx'
 import { Button, NumberField, Row, Section, Segmented, Stepper, TextArea, TextField } from '../components/ui.jsx'
@@ -28,39 +28,42 @@ import '../components/boxday/boxday.css'
 const exName = id => exerciseNameText(exOr(id))
 const useful = k => k !== 'warm' && k !== 'cool'
 
-/** One line of the board. The exercise behind it is a tap away; weight and counted reps are asked in place. */
+/** What is theirs of a line: their share of it, or what they typed. */
+const mine = l => (l.opt.max || !l.reps.length || !(l.typed || l.move.half) ? l.opt
+  : { ...l.opt, range: undefined, sets: l.typed ? undefined : l.opt.sets, seq: l.reps.length > 1 ? l.reps : undefined, n: [l.reps[0], l.reps[0]] })
+
+/** One line of the board: what will be filed. A tap opens what can be put right in it; a field is only
+ *  in sight when it holds something nobody else knows. */
 function Line({ l, part, unit, which, edit }) {
+  const [open, setOpen] = useState(false)
   const { move, opt } = l
-  const typed = edit.of(l.key)
+  const typed = edit.of(l.key), c = part.clock
   const strength = part.kind === 'strength' || part.kind === 'skill'
   const kg = l.kg.length ? l.kg.map(n => fmtNum(n)).join('-') + ' ' + unit : ''
   const pickEx = () => { const picker = exercisePicker(ex => { picker.close(); edit({ id: ex.id, opt: l.at }) }, { title: opt.name, like: l.id || undefined, actionIcon: 'check' }) }
-  const open = () => menuSheet({
-    title: opt.name,
-    subtitle: l.id ? exName(l.id) : t('No exercise for it yet'),
-    items: [
-      ...l.others.map(id => ({ icon: 'check', label: exName(id), onClick: () => edit({ id, opt: l.at }) })),
-      { icon: 'magnifier', label: l.id ? t('Change exercise') : t('Pick from the library'), onClick: pickEx },
-      useful(part.kind) && l.counts && !askReps && { icon: 'pencil', label: opt.unit === 'm' ? t('Change the metres') : opt.unit === 'cal' ? t('Change the calories') : opt.unit === 'sec' ? t('Change the seconds') : t('Change the reps'), onClick: () => edit({ reps: l.reps.join(' ') }) },
-      useful(part.kind) && { icon: l.off ? 'check' : 'xmark', label: l.off ? t('I did it') : t('I did not do it'), onClick: () => edit({ off: !l.off }) },
-    ],
-  })
-  const say = !l.id ? t('Saved in the text only. Tap to pick an exercise.')
-    : [l.near ? t('Closest: {0}', exName(l.id)) : exName(l.id), heightText(opt, which), kg].filter(Boolean).join(' · ')
+  const asks = useful(part.kind) && !l.off && l.counts
+  // The time ran out before the cash-out.
+  const missed = asks && c.mode === 'fortime' && !!move.last && !opt.max && !l.rows.length
   // Done between two: only they know how many were theirs.
   const shared = move.notes.some(n => /share|compart|parej|partner/i.test(n))
   // A complex shares its first weight, so it is asked once.
-  const askKg = useful(part.kind) && !l.off && l.counts && opt.unit !== 'sec' && opt.unit !== 'cal' && !move.plus && ((strength && !isCardio(l.id)) || opt.w || isLoaded(l.id))
-  const askReps = useful(part.kind) && !l.off && l.counts && (opt.max || opt.range || strength || shared || unsaid(part.clock, l) || typed.reps != null)
-  const dose = doseText(opt, which)
+  const canKg = asks && opt.unit !== 'sec' && opt.unit !== 'cal' && !move.plus && ((strength && !isCardio(l.id)) || opt.w || isLoaded(l.id))
+  const askKg = canKg && (open || part.kind === 'strength')
+  const askReps = asks && (open || opt.max || shared || (!opt.n && !opt.range && !opt.seq && !(c.mode === 'fortime' && (c.scheme || c.ladder))))
+  const say = !l.id ? t('Saved in the text only. Tap to pick an exercise.')
+    : missed ? t('The time ran out before it. Tap if you did some of it.')
+    : [l.near && t('Closest: {0}', exName(l.id)), heightText(opt, which), kg].filter(Boolean).join(' · ')
+  const dose = missed ? '' : doseText(mine(l), which)
+  const pick = x => edit({ id: undefined, kg: undefined, ...x })
   return <div className={'bday-line' + (l.off ? ' off' : '')} data-box-line={l.id || 'none'}>
-    <button type="button" className="bday-main" aria-haspopup="dialog" onClick={open}>
+    <button type="button" className="bday-main" aria-expanded={open} onClick={() => setOpen(!open)}>
       {(move.plus || dose) && <span className="bday-n">{move.plus ? '+ ' : ''}{dose}</span>}
-      <span className="bday-t">{opt.name}<small className={l.id ? undefined : 'ask'}>{say}</small>{move.notes.length > 0 && <small>{move.notes.join('. ')}</small>}</span>
-      <Icon name="chevronRight" />
+      <span className="bday-t">{opt.name}{say && <small className={l.id ? undefined : 'ask'}>{say}</small>}{move.notes.length > 0 && <small>{move.notes.join('. ')}</small>}</span>
+      <Icon name="chevronDown" />
     </button>
-    {move.opts.length > 1 && <div className="bday-opts" role="group" aria-label={t('Which one did you do?')}>
-      {move.opts.map((o, i) => <button key={i} type="button" className={'chip nocap' + (i === l.at ? ' on' : '')} aria-pressed={i === l.at} onClick={() => edit({ opt: i, id: undefined, kg: undefined })}>{o.name}</button>)}
+    {open && !l.split && move.opts.length > 1 && <div className="bday-opts" role="group" aria-label={t('Which one did you do?')}>
+      {move.split && <button type="button" className={'chip nocap' + (l.split === 0 ? ' on' : '')} aria-pressed={l.split === 0} onClick={() => pick({ split: true, opt: undefined, reps: undefined })}>{t('Half with each')}</button>}
+      {move.opts.map((o, i) => { const on = i === l.at && l.split == null; return <button key={i} type="button" className={'chip nocap' + (on ? ' on' : '')} aria-pressed={on} onClick={() => pick({ opt: i, ...(move.split ? { split: false, reps: undefined } : {}) })}>{o.name}</button> })}
     </div>}
     {(askKg || askReps) && <div className="bday-in">
       {askKg && <label>{strength ? t('{0} per set', unit) : unit}
@@ -68,6 +71,14 @@ function Line({ l, part, unit, which, edit }) {
       {askReps && <label>{opt.unit === 'm' ? t('Metres') : opt.unit === 'cal' ? t('Calories') : opt.unit === 'sec' ? t('Seconds') : opt.max ? t('Reps you got') : t('Reps per set')}
         <TextField inputMode="text" autoComplete="off" value={typed.reps ?? l.reps.join(' ')} placeholder={t('e.g. {0}', opt.unit === 'm' ? '400 400' : '12 10 9')} onChange={e => edit({ reps: e.target.value.slice(0, 80) })} /></label>}
     </div>}
+    {open && <>
+      {l.others.length > 0 && <div className="bday-opts">{l.others.map(id => <button key={id} type="button" className="chip nocap" onClick={() => edit({ id, opt: l.at })}>{exName(id)}</button>)}</div>}
+      {l.id && <p className="wod-hint">{t('In your history: {0}', exName(l.id))}</p>}
+      <div className="wod-duo">
+        <Button icon="magnifier" onClick={pickEx}>{l.id ? t('Change exercise') : t('Pick from the library')}</Button>
+        {useful(part.kind) && <Button icon={l.off ? 'check' : 'xmark'} onClick={() => edit({ off: !l.off })}>{l.off ? t('I did it') : t('I did not do it')}</Button>}
+      </div>
+    </>}
   </div>
 }
 
@@ -190,6 +201,7 @@ export default function BoxDay() {
       const lines = linesOf(S, part, p, draft, mem)
       return <Section key={p} title={[partName(part.kind), part.title].filter(Boolean).join(' · ')}>
         <span className="bday-sub">{clockText(part.clock, Math.max(1, part.blocks.length)) || t('No clock in the text')}</span>
+        {useful(part.kind) && lines.flat().some(l => l.move.half) && <span className="bday-sub">{t('In a pair, what you share counts half. Tap a line to change it.')}</span>}
         {clockFits(part) && (!clock.kept || clock.kept.p === p) && <div className="wod-pad"><Button variant="tinted" icon="stopwatch" onClick={() => (clock.kept ? clock.setOpen(true) : startClock(p))}>{clock.kept ? t('Back to the clock') : t('Start the clock')}</Button></div>}
         {clock.kept?.p === p && <BoxDayClock clock={clock} part={part} lines={lines} res={draft.res[p] || {}} setRes={x => setRes(p, x)} setScore={setScore(p)} scored={useful(part.kind)} which={draft.which} unit={unit} />}
         {lines.map((block, b) => <div key={b}>

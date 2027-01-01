@@ -21,7 +21,7 @@ import type { BuiltWorkout, LogProfile } from '../log-workout.ts'
 import type { SetRow, Workout } from '../../types/model.ts'
 
 /** What was changed on a line: which option, another exercise, the kilos or reps (one figure or one a set), or not done. */
-export interface Edit { opt?: number; id?: string; kg?: string; reps?: string; off?: boolean }
+export interface Edit { opt?: number; id?: string; kg?: string; reps?: string; off?: boolean; /** Half with each option, or only with one. */ split?: boolean }
 export interface Score { rounds?: number | null; extra?: number | null }
 export interface Result {
   /** For time: finished under the cap. */
@@ -74,6 +74,10 @@ export interface Line {
   kg: number[]
   /** Reps a round; empty when nobody said. */
   reps: number[]
+  /** What the board asks of the two of them, when `reps` is a share of it. */
+  both?: number[]
+  /** One of the two halves of a line done with both options. */
+  split?: 0 | 1
   /** The reps were typed, and are all there were. */
   typed: boolean
   off: boolean
@@ -89,13 +93,18 @@ const keyOf = (p: number, b: number, m: number, move: Move): string => `${p}.${b
 export function linesOf(S: LogProfile, part: Part, p: number, draft: Draft, mem = recall(S)): Line[][] {
   const blocks = part.blocks.map((block, b) => {
     let lead: Line | null = null
-    return block.moves.map((move, m): Line => {
-      const key = keyOf(p, b, m, move)
+    return block.moves.flatMap((move, m): Line[] => {
+      const key = keyOf(p, b, m, move), e = draft.edits[key], past = mem.picks[lineKey(move)]
+      const split = move.split && (e?.split ?? (e?.opt == null && !past?.o))
+      return split ? [line(move, key, 0), line(move, key + '~', 1)] : [line(move, key)]
+    })
+    function line(move: Move, key: string, split?: 0 | 1): Line {
       const e = draft.edits[key] || {}
-      const past = mem.picks[lineKey(move)]
+      const past = split == null ? mem.picks[lineKey(move)] : undefined
       const wanted = past?.o ? move.opts.findIndex(o => o.name.toLowerCase() === past.o) : -1
-      const at = e.opt != null && move.opts[e.opt] ? e.opt : Math.max(0, wanted)
-      const opt = move.opts[at]!
+      const at = split ?? (e.opt != null && move.opts[e.opt] ? e.opt : Math.max(0, wanted))
+      const whole = move.opts[at]!
+      const opt = split == null ? whole : { ...whole, n: whole.n!.map(x => (split ? x - half(x) : half(x))) as [number, number] }
       const hit = matchName(opt.name, opt.w ? Math.max(...opt.w) : 0)
       // An exercise picked by hand last time holds for the option it was picked for.
       const kept = e.opt == null || at === wanted || !past?.o ? past?.id : undefined
@@ -109,18 +118,24 @@ export function linesOf(S: LogProfile, part: Part, p: number, draft: Draft, mem 
       if (!kg.length && move.plus && lead?.kg.length && id && lead.id && gearOf(id) === gearOf(lead.id)) kg = lead.kg
       const typedReps = wholes(e.reps, opt.unit === 'm' ? 100000 : 1000)
       const n = opt.range ? opt.range[0] : opt.n?.[draft.which]
+      const asked = opt.seq ? opt.seq : n && !opt.max ? [Math.round(n)] : []
+      // A cash-out the time ran out before: nothing of it is done unless they say how much.
+      const missed = !!move.last && part.clock.mode === 'fortime' && draft.res[p]?.done === false
       const line: Line = {
         key, move, opt, at, id, near: !own && !!hit.near, others: own || hit.id ? [] : hit.others || [], kg,
-        reps: typedReps.length ? typedReps : opt.seq ? opt.seq : n && !opt.max ? [Math.round(n)] : [], typed: typedReps.length > 0,
+        reps: typedReps.length ? typedReps : missed ? [] : move.half ? asked.map(half) : asked, ...(move.half ? { both: asked } : {}), ...(split == null ? {} : { split }), typed: typedReps.length > 0,
         off: !!e.off, counts: !!id, rows: [],
       }
       if (!move.plus) lead = line
       return line
-    })
+    }
   })
   if (part.kind !== 'warm' && part.kind !== 'cool') fill(part, blocks, draft.res[p] || {})
   return blocks
 }
+
+/** Their share of what two do in turns: 16 of 31, and the next one put right by hand. */
+const half = (n: number): number => Math.round(n / 2)
 
 const row = (l: Line, n: number, i: number): SetRow => {
   const w = l.kg.length ? l.kg[Math.min(i, l.kg.length - 1)]! : 0
@@ -150,11 +165,19 @@ function fill(part: Part, blocks: Line[][], res: Result): void {
     else if (l.opt.seq && !l.typed) l.reps.slice(0, res.rounds ?? undefined).forEach(n => put(l, n))
     else if (l.reps.length) for (let r = 0; r < rounds; r++) put(l, l.reps[0]!)
   }
-  /** What a round asks of every line, in order. */
-  const round = (block: Line[], r: number): [Line, number][] => {
-    if (c.mode === 'fortime' && c.ladder) return block.slice(0, r + 1).reverse().map(l => [l, l.reps[0] || 0])
+  // A cash-out is in no round: it goes after the last one.
+  const after = (l: Line): boolean => c.mode === 'fortime' && !c.ladder && !!l.move.last
+  /** What a round asks of every line, in order: of them, and of both when they share it. */
+  const round = (block: Line[], r: number): [Line, number, number][] => {
+    const of = (l: Line, n: number, both?: number): [Line, number, number] => [l, n, both || n]
+    if (c.mode === 'fortime' && c.ladder) return block.slice(0, r + 1).reverse().map(l => of(l, l.reps[0] || 0, l.both?.[0]))
     const step = c.mode === 'fortime' ? c.scheme?.[r] : undefined
-    return block.map(l => [l, l.move.once && r > 0 ? 0 : l.typed || l.opt.seq ? l.reps[Math.min(r, l.reps.length - 1)]! : l.opt.n || l.opt.range || !step ? l.reps[0] || 0 : l.opt.max ? 0 : step])
+    return block.filter(l => !after(l)).map(l => {
+      if (l.move.once && r > 0) return of(l, 0)
+      const at = (list: number[]): number => l.typed || l.opt.seq ? list[Math.min(r, list.length - 1)] || 0 : l.opt.n || l.opt.range || !step ? list[0] || 0 : l.opt.max ? 0 : step
+      const both = l.both && at(l.both)
+      return of(l, both && !l.typed ? half(both) : at(l.reps), both)
+    })
   }
   const scored = (block: Line[], s: Score | undefined, most: number): void => {
     const rounds = Math.max(0, Math.min(most, Math.floor(s?.rounds || 0)))
@@ -162,12 +185,13 @@ function fill(part: Part, blocks: Line[][], res: Result): void {
     for (let r = 0; r < rounds; r++) for (const [l, n] of round(block, r)) put(l, n)
     // Left-over reps go down the list. Metres are not reps, but those before a rep that was done were run.
     let way: [Line, number][] = []
-    for (const [l, n] of rounds < most ? round(block, rounds) : []) {
+    for (const [l, n, both] of rounds < most ? round(block, rounds) : []) {
       if (l.opt.unit === 'm') way.push([l, n])
       if (l.off || l.opt.unit === 'sec' || l.opt.unit === 'm') continue
-      const did = Math.min(extra, n)
+      const did = Math.min(extra, both)
       if (did > 0) { way.forEach(([x, m]) => put(x, m)); way = [] }
-      put(l, did)
+      // The score is the pair's, and the history is theirs.
+      put(l, both === n ? did : Math.round(did * n / both))
       extra -= did
       if (extra <= 0) break
     }
@@ -181,7 +205,8 @@ function fill(part: Part, blocks: Line[][], res: Result): void {
     const all = roundsOf(c)
     // The screen has "Finished" on until they say the time ran out.
     const finished = res.done !== false
-    blocks.forEach((block, b) => { if (finished) scored(block, { rounds: all }, all); else scored(block, res.scores?.[b], all) })
+    blocks.forEach((block, b) => { if (finished) scored(block, { rounds: all }, all); else scored(block, res.scores?.[b], all)
+      for (const l of block) if (after(l) && (finished || (l.typed && (res.scores?.[b]?.rounds || 0) >= all))) l.reps.forEach(n => put(l, n)) })
     // On a board that does not say the rounds, a "21-15-9" still says all of its own.
     for (const l of blocks.flat()) if ((l.opt.max && l.typed) || (part.mixed && finished && l.opt.seq)) { l.rows = []; each(l, 1) }
   } else blocks.forEach(block => block.forEach(l => each(l, roundsOf(c))))
@@ -216,7 +241,7 @@ export function buildBoxWorkout(S: LogProfile, draft: Draft, { name, d, min, now
     const lines = blocks.flat()
     for (const l of lines) {
       const e = draft.edits[l.key]
-      if (e && (e.opt != null || e.id)) picks[lineKey(l.move)] = { ...(l.move.opts.length > 1 ? { o: l.opt.name.toLowerCase() } : {}), ...(e.id && e.id === l.id ? { id: e.id } : {}) }
+      if (l.split != null) { if (e?.split) picks[lineKey(l.move)] = {} } else if (e && (e.opt != null || e.id)) picks[lineKey(l.move)] = { ...(l.move.opts.length > 1 ? { o: l.opt.name.toLowerCase() } : {}), ...(e.id && e.id === l.id ? { id: e.id } : {}) }
     }
     // A movement that comes back in the same part (a chipper going down again) is one exercise.
     const mine = new Map<string, (typeof entries)[number]>()

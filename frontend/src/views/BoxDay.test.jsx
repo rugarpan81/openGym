@@ -1,0 +1,46 @@
+// @vitest-environment happy-dom
+// The note of a box's session: a line an exercise, and what there is to put right inside it.
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { useStore, DEF } from '../store/useStore.js'
+import { emptyDraft, keepDraft } from '../lib/boxday/save.ts'
+import BoxDay from './BoxDay.jsx'
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+let host, root
+const open = text => { keepDraft({ ...emptyDraft(), text }); act(() => root.render(<MemoryRouter><BoxDay /></MemoryRouter>)) }
+const lines = () => [...host.querySelectorAll('.bday-line')]
+const say = () => lines().map(l => [l.querySelector('.bday-n')?.textContent, l.querySelector('.bday-t').firstChild.textContent].join(' '))
+const fields = () => lines().map(l => l.querySelectorAll('input').length)
+const tap = i => act(() => lines()[i].querySelector('.bday-main').click())
+const chip = name => act(() => [...host.querySelectorAll('.bday-opts button')].find(b => b.textContent === name).click())
+
+beforeEach(() => {
+  useStore.setState({ S: JSON.parse(JSON.stringify(DEF)) })
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+afterEach(() => { act(() => root.unmount()); host.remove(); localStorage.clear() })
+
+it('says in a line what will be filed, and opens the choices on a tap', () => {
+  open('WOD: 3 rounds for time\nCash in: 1000 m Row - Ski (X2 Bikeerg)\nThen\n21 Synchro Wall Ball (1:1)\n10 Synchro Clean and Jerk - Barra/DB\n(50/35) (22,5/15)\n12 Synchro Burpees')
+  expect(say()).toEqual(['500 m Row', '11 Synchro Wall Ball', '5 Synchro Clean and Jerk Barra', '5 Synchro Clean and Jerk DB', '12 Synchro Burpees'])
+  expect(fields()).toEqual([0, 0, 0, 0, 0])
+  expect(host.querySelector('.bday-opts')).toBe(null)
+  tap(0)
+  expect(lines()[0].querySelector('.bday-main').getAttribute('aria-expanded')).toBe('true')
+  chip('Bikeerg')
+  expect(say()[0]).toBe('1,000 m Bikeerg')
+  expect(fields()).toEqual([1, 0, 0, 0, 0])
+  tap(0)
+  tap(2)
+  chip('Synchro Clean and Jerk DB')
+  expect(say().slice(2)).toEqual(['10 Synchro Clean and Jerk DB', '12 Synchro Burpees'])
+})
+it('keeps in sight the field of what only they know', () => {
+  open('Strength: 5 sets\n5 Front squat\n\nWOD: AMRAP 10\n10 Burpees\nMax Pull ups')
+  expect(fields()).toEqual([1, 0, 1])
+})

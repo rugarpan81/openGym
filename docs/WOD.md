@@ -112,6 +112,12 @@ resultado. Todo con reglas y sin conexión.
 - **Calorías** (`{ cal }`, modo `cardio`) y **segundos** (`{ sec }`, modo `time`): también van al historial. En «40″ on, 20″ off»,
   una línea sola sin cifra cuenta los segundos de trabajo. Un «por tiempo» se guarda como terminado, salvo que se marque
   «Se acabó el tiempo».
+- **Una línea por ejercicio** (`Line` en `BoxDay.jsx`): dice lo que se va a guardar. Opciones, cifras y cambio de ejercicio salen al
+  tocarla; a la vista solo queda la casilla de lo que nadie más sabe (un "max", los kilos de fuerza).
+- **En pareja** (`Move.half`, `Line.both`; `boxday.pairs.test.ts`): en las repeticiones "1:1" y en el Cash In/Out de un WOD en
+  pareja se guarda la mitad, a la vista y para corregir. Lo sincronizado va entero y, con un peso para
+  la barra y otro para la mancuerna, mitad con cada una (`Move.split`, `Line.split`). El Cash Out (`Move.last`) va tras la última
+  ronda: si se acabó el tiempo, solo cuenta con las rondas completas y lo que se escriba.
 - La nota sin guardar vive solo en el dispositivo (`gym_box_draft`).
 - `boxday.styles.test.ts` recoge las formas de escribir vistas en dos años de sesiones de un box, con
   líneas inventadas. Los textos reales no van en el repositorio. Mejor dejar un nombre sin ejercicio

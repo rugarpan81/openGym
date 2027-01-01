@@ -10,6 +10,10 @@
 .bday-t small{display:block;margin-top:1px;font-size:var(--fs-footnote);line-height:1.35;color:var(--label-2)}
 .bday-t small.ask{color:var(--orange)}
 .bday-main .icn{flex:none;color:var(--label-dim)}
+.bday-main[aria-expanded="true"] .icn{transform:rotate(180deg)}
+.bday-line .wod-duo{margin:8px 0 4px}
+.bday-line .wod-duo .btn{font-size:var(--fs-subhead)}
+.bday-line .wod-hint{padding-inline:0}
 .bday-opts{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
 .bday-opts .chip{min-height:40px}
 .bday-opts .chip:not(.on){background:var(--surface-3)}

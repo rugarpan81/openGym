@@ -44,7 +44,7 @@ export interface Opt {
   /** How high the box is, in cm (or inches): never kilos. */
   h?: [number, number]
 }
-export interface Move { raw: string; opts: Opt[]; notes: string[]; /** Joined to the one before: a complex. */ plus?: boolean; /** Before or after the rounds, not in each: "Cash in". */ once?: boolean }
+export interface Move { raw: string; opts: Opt[]; notes: string[]; /** Joined to the one before: a complex. */ plus?: boolean; /** Before or after the rounds, not in each: "Cash in". */ once?: boolean; /** After them: "Cash out". */ last?: true; /** Shared with a partner, rep by rep or metre by metre: about half of it is theirs. */ half?: true; /** At once, with a weight for the bar and one for the dumbbells: half the reps with each. */ split?: true }
 export interface Block { label: string; /** Its own length when it is not the others': "AMRAP B 8´". */ cap?: number; /** The rest written after it, in seconds. */ after?: number; /** Turns it lasts: "3´ - 4´ - 5´) 600 m Run". */ span?: number; moves: Move[]; notes: string[]; /** A turn of the clock to rest in: "3´) Rest". */ rest?: boolean }
 export interface Part { kind: PartKind; title: string; clock: Clock; blocks: Block[]; notes: string[]; unread: string[]; /** "21-15-9" on some lines only, and no rounds in the text: whoever did it has to look. */ mixed?: true }
 export interface BoxText { title: string; parts: Part[] }
@@ -57,6 +57,8 @@ function marks(s: string): string {
   return s.replace(/\bamarp\b/gi, 'AMRAP').replace(/\b([dsm])\.\s?u\b\.?/gi, x => x[0]!.toUpperCase() + 'U')
     // "18/15 cal erg - 15/12 cal echo": one or the other
     .replace(/([a-z])[ \t]*[-–][ \t]*(?=\d+(?:\s*\/\s*\d+)?\s*(?:cals?\b\.?\s*)?(?:echo|bike|erg|row|ski|assault|machine)\b)/gi, '$1 / ')
+    // "Row - Ski": one machine or the other
+    .replace(/\b(row|remo|ski|bike|bici|erg|echo|assault)[ \t]+[-–][ \t]+(?=(?:row|remo|ski|bike|bici|echo|assault|air ?bike)\b)/gi, '$1 / ')
     .replace(/(\d)\s?[´'’′]:(?=\d{2})/g, '$1:').replace(/(\d)\s?[´'’‘`′]{3}/g, '$1″').replace(/[\u200b\u00a0]/g, ' ').replace(/[×✕]/g, 'x').replace(/[–—−]/g, '-')
     .replace(/(\d)\s?(?:´´|''|’’|‘‘|``|′′|"|“|”|¨|″)/g, '$1″')
     .replace(/(\d)\s?[´'’‘`′]/g, '$1′')
@@ -258,16 +260,39 @@ function split(s: string, sep: '/' | '+'): string[] {
 }
 
 const REMAINING = /^(?:remaining time|max(?:imum)? rounds of|tiempo restante)\b\s*[:;,]?\s*/i
-const TOOL = /\b(dbs?|kbs?|bb|disc|plate|dumbbells?|kettlebells?|barbell)\s*\/\s*(dbs?|kbs?|bb|disc|plate|dumbbells?|kettlebells?|barbell)\b(?=\s+[a-z])/i
+const GEAR = 'dbs?|kbs?|bb|disc|plate|dumbbells?|kettlebells?|barbell|barra|mancuernas?|rusas?'
+const TOOL = new RegExp(String.raw`\b(${GEAR})\s*/\s*(${GEAR})\b(?=\s+[a-z])`, 'i')
+/** "12 Clean and Jerk - Barra/DB": the same, written after the movement. */
+const TOOL_LAST = new RegExp(String.raw`^([\d\s.,/-]*)([a-zñ].*?)\s*-?\s*\b((?:${GEAR})\s*/\s*(?:${GEAR}))\s*((?:\([^()]*\))?)$`, 'i')
 /** "10 m DB/KB Farmer carry" is one movement with either: written out as two options. */
 function tools(x: string): string {
+  const last = TOOL_LAST.exec(x)
+  if (last) { const [one, two] = last[3]!.split('/').map(y => y.trim()); return `${last[1]}${last[2]} ${one} / ${last[2]} ${two} ${last[4]}`.trim() }
   if (!TOOL.test(x)) return x
   const one = x.replace(TOOL, '$1')
   return split(one, '/').length > 1 ? one : one + ' / ' + x.replace(TOOL, '$2').replace(/^[\d\s.,x″′/-]+(?:(?:mts?|m|cals?)\b\.?)?\s*/i, '').replace(/\([^()]*\)/g, ' ')
 }
 
+const KG = String.raw`\(\s*${D}\s*(?:kg|lbs?)?\s*(?:/\s*${D}\s*(?:kg|lbs?)?)?\s*\)`
+/** "(60/40) (25/17,5)" at the end: a weight for each option of the line. */
+const KGS = new RegExp(String.raw`(?:${KG}\s*){2,}$`, 'i')
+/** Puts them on the options, in order. False when there are not as many, and whose is whose is not known. */
+function weigh(m: Move | undefined, s: string): boolean {
+  const all = s.match(new RegExp(KG, 'gi')) || []
+  if (!m || all.length !== m.opts.length) return false
+  m.opts.forEach((o, i) => { o.w = readOpt('x ' + all[i]).w! })
+  return true
+}
+/** "(X2 Bikeerg)": another machine or movement, for as many times the figure. */
+const TIMES = /^x\s*(\d)\s+([a-zñ].*)$/i
+
 /** The movements of a line: one, or several joined by "+". Empty when there is none in it. */
 export function readMoves(line: string): Move[] {
+  const kgs = KGS.exec(line)
+  if (kgs) {
+    const moves = readMoves(line.slice(0, kgs.index))
+    if (weigh(moves.at(-1), kgs[0])) return moves
+  }
   const notes: string[] = []
   // Brackets that hold no weight are a remark: "(Cap 3´)", "(2 series max)".
   const s = line
@@ -297,6 +322,10 @@ export function readMoves(line: string): Move[] {
     const w = opts.findLast(o => o.w)?.w
     opts.forEach((o, i) => { if (i && !hasDose(o)) Object.assign(o, dose(first)); if (!o.w && w && opts.filter(y => y.w).length === 1 && !/\b(pull|ring|push|dip|row|t2b|bmu|rmu|legless|hspu|c2b|handstand)/i.test(o.name)) o.w = w })
     last = first
+    for (const note of out.length ? [] : [...notes]) {
+      const m = TIMES.exec(note), hit = m && matchName(m[2]!)
+      if (m && hit?.id && !hit.near && first.n) { notes.splice(notes.indexOf(note), 1); opts.push({ name: m[2]!, n: [first.n[0] * Number(m[1]), first.n[1] * Number(m[1])], unit: first.unit! }) }
+    }
     out.push({ raw: x.trim(), opts, notes: out.length ? [] : notes, ...(out.length ? { plus: true } : {}) })
   }
   return out
@@ -330,6 +359,9 @@ function starred(line: string, part: Part): boolean {
   move.notes.push(tidy(m[2]!))
   return true
 }
+/** Done between two, and done by both at once. */
+const PAIR = /\b(?:partners?|parejas?|pairs?|team of 2|teams of 2|synchro\w*|sync|sincro\w*)\b/i
+const SYNC = /\b(?:synchro\w*|sync|sincro\w*)\b/i
 const LEAD = /^(remaining time\s*:?\s*amrap(?=\W*$)|then|luego|directly into|buy[\s-]?in|cash[\s-]?(?:in|out))\b\s*[:;,]?\s*/i
 
 export function readBoxText(text: string): BoxText {
@@ -342,8 +374,14 @@ export function readBoxText(text: string): BoxText {
   let steps: number[] | null = null
   let loose: number[] | null = null
   let until = 0
+  let pair = false, here = ''
   const close = (): void => {
     if (!p) return
+    // "1:1" beside reps is one each in turn. Beside metres it may be a rest as long as the work.
+    const moves = p.blocks.flatMap(b => b.moves), said = (m: Move): string => [m.raw, ...m.notes].join(' ')
+    const turns = moves.filter(m => m.opts[0]!.unit === 'reps' && /\b1:1\b/.test(said(m)))
+    for (const m of moves) if (SYNC.test(said(m)) && m.opts.length === 2 && !found.ladder && m.opts.every(o => o.w && o.n)) m.split = true
+    for (const m of moves) if (turns.includes(m) || ((pair || turns.length) && !SYNC.test(said(m)) && (m.once || /\b1:1\b/.test(said(m))))) m.half = true
     // "Tempo back squat" as the title and only figures under it: that is the movement
     if ((p.kind === 'strength' || p.kind === 'skill') && p.title && !p.blocks.some(b => b.moves.length || b.rest)) {
       const name = p.title.replace(/\bfor quality\b/i, '').trim(), hit = matchName(name)
@@ -364,7 +402,7 @@ export function readBoxText(text: string): BoxText {
     if (p.blocks.length || p.notes.length || p.unread.length || p.title) day.parts.push(p)
     p = null
   }
-  const open = (kind: PartKind): Part => { close(); found = { left: '' }; ladderAt = 0; once = ''; steps = null; loose = null; until = 0; p = { kind, title: '', clock: { mode: 'list' }, blocks: [{ label: '', moves: [], notes: [] }], notes: [], unread: [] }; return p }
+  const open = (kind: PartKind): Part => { close(); found = { left: '' }; ladderAt = 0; once = ''; steps = null; loose = null; until = 0; pair = PAIR.test(here); p = { kind, title: '', clock: { mode: 'list' }, blocks: [{ label: '', moves: [], notes: [] }], notes: [], unread: [] }; return p }
   const learn = (part: Part, f: Found): void => {
     const { left, ...rest } = f
     found = { ...found, ...rest }
@@ -374,12 +412,13 @@ export function readBoxText(text: string): BoxText {
   }
   const rows = marks(String(text || '').slice(0, TEXT_MAX)).split(/\r?\n/)
   for (const [at0, row] of rows.entries()) {
+    here = row
     let line = row.replace(/^[\s•·▪►>_=-]+/, '').trim()
     if (!line || /^[^a-z0-9ñ*(]+$/i.test(line)) continue
     const head = HEADS.find(([, re]) => re.test(line))
     const now = p as Part | null
     // "WOD: for time", then "Hybrid partner": the same part, named
-    if (head && now && now.kind === head[0] && isClock(found) && !now.blocks.some(b => b.moves.length) && !/\d/.test(line)) { now.title = [now.title, tidy(line)].filter(Boolean).join(' '); continue }
+    if (head && now && now.kind === head[0] && isClock(found) && !now.blocks.some(b => b.moves.length) && !/\d/.test(line)) { pair ||= PAIR.test(row); now.title = [now.title, tidy(line)].filter(Boolean).join(' '); continue }
     if (head) {
       const part = open(head[0])
       const rest = line.replace(head[1], '').replace(/^\s*(?:\d\b(?!\s*(?:x|rounds?|sets?|rondas?|series|′)))?\s*[:;.-]?\s*/i, '')
@@ -397,6 +436,7 @@ export function readBoxText(text: string): BoxText {
     }
     const part = p as unknown as Part
     let block = part.blocks.at(-1)!
+    if (PAIR.test(row)) pair = true
     if (starred(line, part)) continue
     if (/^\*/.test(line) || ASIDE.test(line)) { part.notes.push(tidy(line)); continue }
     // "0 - 8´ Max cal row", "7:00 to 14:00": a running clock, a block for each stretch of it
@@ -412,7 +452,8 @@ export function readBoxText(text: string): BoxText {
     }
     // The weight on a line of its own is the last movement's
     const lone = WEIGHT.exec(line), prev = block.moves.at(-1)
-    if (lone && prev && !line.slice(0, lone.index).trim() && !/[a-zñ]/i.test(line.slice(lone.index + lone[0].length).replace(/\bcm\b/i, '')) && !/\d\s*\/\s*\d/.test(line.slice(lone.index + lone[0].length))) {
+    if (lone && prev && !line.slice(0, lone.index).trim() && !/[a-zñ]/i.test(line.slice(lone.index + lone[0].length).replace(/\bcm\b/i, '')) && (KGS.test(line) || !/\d\s*\/\s*\d/.test(line.slice(lone.index + lone[0].length)))) {
+      if (KGS.test(line) && weigh(prev, line)) continue
       const at = readOpt('x ' + lone[0])
       if (at.w) { prev.opts.forEach(o => { if (!/kg|lb/i.test(lone[0]) && isHeight(o.name, at.w!)) o.h ??= at.w!; else o.w ??= at.w! }); continue }
     }
@@ -545,7 +586,7 @@ export function readBoxText(text: string): BoxText {
     if (!moves.length) { part.unread.push(tidy(line)); continue }
     if (hint) moves[0]!.notes.push(hint)
     if (found.ladder === 1 && ladderAt) moves.forEach(m => m.opts.forEach(o => { if (!o.n) { o.n = [ladderAt, ladderAt]; o.unit = 'reps' } }))
-    if (once) { moves.forEach(m => { m.once = true }); moves[0]!.notes.unshift(once) }
+    if (once) { moves.forEach(m => { m.once = true; if (/out/i.test(once)) m.last = true }); moves[0]!.notes.unshift(once) }
     // "3 rounds", "Cash in: 400 m run", "10 burpees": the burpees are in the rounds, unless a "Then" comes to say where they begin.
     if (lead && (found.rounds || found.scheme) && !rows.slice(at0 + 1).some(r => /^\W*(?:then|luego|despu[eé]s|directly|remaining)\b/i.test(r))) once = ''
     if (steps) for (const m of moves) for (const o of m.opts) if (!hasDose(o)) { o.seq = steps; o.unit = 'reps' }
