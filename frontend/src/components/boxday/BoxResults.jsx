@@ -25,6 +25,18 @@ export function clockText(c, turns = 1) {
   return say ? say().filter(Boolean).join(' · ') : ''
 }
 
+/** The lines by when they are done: the cash-in, the rounds, the cash-out. One lot with no name when all are in the rounds. */
+export function stages(lines, c, leadOf) {
+  if (!lines.some(leadOf)) return [{ head: '', lines }]
+  const main = c.mode !== 'fortime' ? clockText(c) : c.scheme ? c.scheme.join('-') : tn('{0} round', '{0} rounds', c.ladder || c.rounds)
+  const out = []
+  for (const l of lines) {
+    const head = leadOf(l) || main
+    if (out.at(-1)?.head === head) out.at(-1).lines.push(l); else out.push({ head, lines: [l] })
+  }
+  return out
+}
+
 /** What a line asks for: "20", "8-12", "700 m", "Max". `which`: the first or the second figure. */
 export function doseText(o, which = 0) {
   if (o.max) return t('Max')
@@ -54,7 +66,7 @@ export function resultText(p) {
 const boardText = (lines, which) => lines.map(l => [doseText(l.opt, which), l.opt.name, l.opt.h ? `(${heightText(l.opt, which)})` : ''].filter(Boolean).join(' ')).join(' + ')
 
 const headOf = p => [partName(p.kind), p.title, clockText(p.clock, Math.max(1, p.blocks?.length || 1))].filter(Boolean).join(' · ')
-const linesOfBoard = (p, which) => p.blocks.map((label, k) => { const ls = p.lines.filter(l => l.b === k); return ls.length ? { label, text: boardText(ls, which) } : null }).filter(Boolean)
+const linesOfBoard = (p, which) => p.blocks.flatMap((label, k) => { const ls = p.lines.filter(l => l.b === k); return ls.length ? stages(ls, p.clock, l => l.lead).map(x => ({ label: [label, x.head].filter(Boolean).join(' · '), text: boardText(x.lines, which) })) : [] })
 const blankText = p => (p.blank.length ? t('Reps not noted: {0}', p.blank.join(', ')) : '')
 
 /** For "Copy as text": what goes before the first exercise of each part, by its place in the workout. */

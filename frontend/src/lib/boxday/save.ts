@@ -21,7 +21,7 @@ import type { BuiltWorkout, LogProfile } from '../log-workout.ts'
 import type { SetRow, Workout } from '../../types/model.ts'
 
 /** What was changed on a line: which option, another exercise, the kilos or reps (one figure or one a set), or not done. */
-export interface Edit { opt?: number; id?: string; kg?: string; reps?: string; off?: boolean; /** Half with each option, or only with one. */ split?: boolean }
+export interface Edit { opt?: number; id?: string; kg?: string; reps?: string; off?: boolean }
 export interface Score { rounds?: number | null; extra?: number | null }
 export interface Result {
   /** For time: finished under the cap. */
@@ -37,7 +37,7 @@ export interface Draft { text: string; which: 0 | 1; edits: Record<string, Edit>
 export const emptyDraft = (which: 0 | 1 = 0): Draft => ({ text: '', which, edits: {}, res: {} })
 
 /** A line of the board as it was done: its block, the option taken and the exercise behind it. */
-export interface BoxLine { b: number; opt: Opt; id: string | null; off?: true }
+export interface BoxLine { b: number; opt: Opt; id: string | null; off?: true; /** Before or after the rounds: "Cash in". */ lead?: string }
 export interface BoxResult { kind: PartKind; title: string; clock: Clock; blocks: string[]; res: Result; lines?: BoxLine[] }
 /** Kept on the workout: the text as it was pasted, the results, and the choices to offer next time. */
 export interface BoxRecord { text: string; which: 0 | 1; parts: BoxResult[]; picks: Record<string, { o?: string; id?: string }> }
@@ -94,9 +94,8 @@ export function linesOf(S: LogProfile, part: Part, p: number, draft: Draft, mem 
   const blocks = part.blocks.map((block, b) => {
     let lead: Line | null = null
     return block.moves.flatMap((move, m): Line[] => {
-      const key = keyOf(p, b, m, move), e = draft.edits[key], past = mem.picks[lineKey(move)]
-      const split = move.split && (e?.split ?? (e?.opt == null && !past?.o))
-      return split ? [line(move, key, 0), line(move, key + '~', 1)] : [line(move, key)]
+      const key = keyOf(p, b, m, move)
+      return move.split ? [line(move, key, 0), line(move, key + '~', 1)] : [line(move, key)]
     })
     function line(move: Move, key: string, split?: 0 | 1): Line {
       const e = draft.edits[key] || {}
@@ -241,7 +240,7 @@ export function buildBoxWorkout(S: LogProfile, draft: Draft, { name, d, min, now
     const lines = blocks.flat()
     for (const l of lines) {
       const e = draft.edits[l.key]
-      if (l.split != null) { if (e?.split) picks[lineKey(l.move)] = {} } else if (e && (e.opt != null || e.id)) picks[lineKey(l.move)] = { ...(l.move.opts.length > 1 ? { o: l.opt.name.toLowerCase() } : {}), ...(e.id && e.id === l.id ? { id: e.id } : {}) }
+      if (l.split == null && e && (e.opt != null || e.id)) picks[lineKey(l.move)] = { ...(l.move.opts.length > 1 ? { o: l.opt.name.toLowerCase() } : {}), ...(e.id && e.id === l.id ? { id: e.id } : {}) }
     }
     // A movement that comes back in the same part (a chipper going down again) is one exercise.
     const mine = new Map<string, (typeof entries)[number]>()
@@ -255,7 +254,7 @@ export function buildBoxWorkout(S: LogProfile, draft: Draft, { name, d, min, now
       mine.set(l.id + mode, entry)
       entries.push(entry)
     }
-    return { kind: part.kind, title: part.title, clock: part.clock, blocks: part.blocks.map(b => b.label), res: draft.res[p] || {}, lines: blocks.flatMap((block, b) => block.map(l => ({ b, opt: l.opt, id: l.id, ...(l.off ? { off: true as const } : {}) }))) }
+    return { kind: part.kind, title: part.title, clock: part.clock, blocks: part.blocks.map(b => b.label), res: draft.res[p] || {}, lines: blocks.flatMap((block, b) => block.map(l => ({ b, opt: l.opt, id: l.id, ...(l.off ? { off: true as const } : {}), ...(l.move.lead ? { lead: l.move.lead } : {}) }))) }
   })
   const today = todayISO()
   const past = d < today

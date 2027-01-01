@@ -51,15 +51,10 @@ it('halves nothing in a session done alone', () => {
   expect(readBoxText(alone).parts[0]!.blocks[0]!.moves.some(m => m.half)).toBe(false)
   expect(file(alone, { res: DONE })).toEqual({ '0685': '400 m 400 m', 1161: '500 m 500 m', 1160: '10 10' })
 })
-it('does half with the bar and half with the dumbbells, or all with one, and remembers which', () => {
-  const at = (d: Partial<Draft>, s = S()) => linesOf(s, readBoxText(TEXT).parts[0]!, 0, { ...emptyDraft(), text: TEXT, ...d })[0]!.filter(l => l.move.split).map(l => [l.id, l.opt.n?.[0], l.kg[0]])
-  expect(at({})).toEqual([['5122', 5, 50], ['4439', 5, 22.5]])
-  const key = lines().find(l => l.move.split)!.key
-  const one = { [key]: { opt: 1, split: false } }
-  expect(at({ edits: one })).toEqual([['4439', 10, 22.5]])
-  expect(file(TEXT, { res: DONE, edits: { [key + '~']: { off: true } } })[4439]).toBeUndefined()
-  const after = (...all: Draft['edits'][]) => ({ ...S(), workouts: all.map(edits => buildBoxWorkout(S(), { ...emptyDraft(), text: TEXT, res: DONE, edits }, { name: 'WOD', d: '2026-12-20', min: 30 }).workout) }) as LogProfile
-  expect(at({}, after(one))).toEqual([['4439', 10, 22.5]])
-  expect(at({}, after(one, { [key]: { split: true } }))).toHaveLength(2)
+it('does half with the bar and half with the dumbbells, each put right on its own', () => {
+  const split = lines().filter(l => l.move.split)
+  expect(split.map(l => [l.id, l.opt.n?.[0], l.kg[0]])).toEqual([['5122', 5, 50], ['4439', 5, 22.5]])
+  const all = file(TEXT, { res: DONE, edits: { [split[0]!.key]: { off: true }, [split[1]!.key]: { reps: '10' } } })
+  expect([all[5122], all[4439]]).toEqual([undefined, '22.5×10 22.5×10 22.5×10'])
   expect(readBoxText('WOD: 3 rounds for time\n10 DB/KB Snatch (22,5/15) (24/16)').parts[0]!.blocks[0]!.moves[0]!.split).toBeUndefined()
 })

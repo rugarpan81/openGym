@@ -453,8 +453,6 @@ export default {
   'I did not do it': 'No lo he hecho',
   'In a pair, what you share counts half. Tap a line to change it.': 'En pareja, lo que se reparte cuenta la mitad. Toca una línea para cambiarla.',
   'The time ran out before it. Tap if you did some of it.': 'Se acabó el tiempo antes. Toca si hiciste una parte.',
-  'In your history: {0}': 'En tu historial: {0}',
-  'Half with each': 'Mitad con cada uno',
   'Sets you did': 'Series que has hecho',
   'Rounds you did': 'Rondas que has hecho',
   'Now': 'Ahora',

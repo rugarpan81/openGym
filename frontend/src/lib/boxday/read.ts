@@ -44,7 +44,7 @@ export interface Opt {
   /** How high the box is, in cm (or inches): never kilos. */
   h?: [number, number]
 }
-export interface Move { raw: string; opts: Opt[]; notes: string[]; /** Joined to the one before: a complex. */ plus?: boolean; /** Before or after the rounds, not in each: "Cash in". */ once?: boolean; /** After them: "Cash out". */ last?: true; /** Shared with a partner, rep by rep or metre by metre: about half of it is theirs. */ half?: true; /** At once, with a weight for the bar and one for the dumbbells: half the reps with each. */ split?: true }
+export interface Move { raw: string; opts: Opt[]; notes: string[]; /** Joined to the one before: a complex. */ plus?: boolean; /** Before or after the rounds, not in each: "Cash in". */ once?: boolean; /** What the board calls that. */ lead?: string; /** After them: "Cash out". */ last?: true; /** Shared with a partner, rep by rep or metre by metre: about half of it is theirs. */ half?: true; /** At once, with a weight for the bar and one for the dumbbells: half the reps with each. */ split?: true }
 export interface Block { label: string; /** Its own length when it is not the others': "AMRAP B 8´". */ cap?: number; /** The rest written after it, in seconds. */ after?: number; /** Turns it lasts: "3´ - 4´ - 5´) 600 m Run". */ span?: number; moves: Move[]; notes: string[]; /** A turn of the clock to rest in: "3´) Rest". */ rest?: boolean }
 export interface Part { kind: PartKind; title: string; clock: Clock; blocks: Block[]; notes: string[]; unread: string[]; /** "21-15-9" on some lines only, and no rounds in the text: whoever did it has to look. */ mixed?: true }
 export interface BoxText { title: string; parts: Part[] }
@@ -586,7 +586,7 @@ export function readBoxText(text: string): BoxText {
     if (!moves.length) { part.unread.push(tidy(line)); continue }
     if (hint) moves[0]!.notes.push(hint)
     if (found.ladder === 1 && ladderAt) moves.forEach(m => m.opts.forEach(o => { if (!o.n) { o.n = [ladderAt, ladderAt]; o.unit = 'reps' } }))
-    if (once) { moves.forEach(m => { m.once = true; if (/out/i.test(once)) m.last = true }); moves[0]!.notes.unshift(once) }
+    if (once) { moves.forEach(m => { m.once = true; m.lead = once; if (/out/i.test(once)) m.last = true }) }
     // "3 rounds", "Cash in: 400 m run", "10 burpees": the burpees are in the rounds, unless a "Then" comes to say where they begin.
     if (lead && (found.rounds || found.scheme) && !rows.slice(at0 + 1).some(r => /^\W*(?:then|luego|despu[eé]s|directly|remaining)\b/i.test(r))) once = ''
     if (steps) for (const m of moves) for (const o of m.opts) if (!hasDose(o)) { o.seq = steps; o.unit = 'reps' }

@@ -23,7 +23,7 @@ import { Thumb } from '../Media.jsx'
 import Icon from '../Icon.jsx'
 import { Button, Stepper } from '../ui.jsx'
 import { howTo } from '../wod/BoxClock.jsx'
-import { clockText, doseText } from './BoxResults.jsx'
+import { clockText, doseText, stages } from './BoxResults.jsx'
 import '../wod/box.css'
 import './boxday.css'
 
@@ -75,7 +75,7 @@ export function useBoxRun(draft, setDraft, parts) {
 const List = ({ lines, which, unit, title }) => <section className="bx-list" aria-label={title || undefined}>
   {title && <p className="bx-how">{title}</p>}
   <ol className="cp-stations">{lines.filter(l => !l.off).map(l => {
-    const dose = [l.move.once ? l.move.notes[0] : '', doseText(l.opt, which), l.kg.length ? l.kg.map(n => fmtNum(n)).join('-') + ' ' + unit : ''].filter(Boolean).join(' · ')
+    const dose = [doseText(l.opt, which), l.kg.length ? l.kg.map(n => fmtNum(n)).join('-') + ' ' + unit : ''].filter(Boolean).join(' · ')
     return <li key={l.key} className="cp-st">{l.id && <Thumb ex={EXIDX[l.id] || { id: l.id, n: l.id }} />}
       <span className="cp-st-m"><span className="cp-st-n">{l.opt.name}</span>{dose && <span className="bx-dose">{dose}</span>}</span></li>
   })}</ol>
@@ -146,7 +146,7 @@ export default function BoxDayClock({ clock, part, lines, res, setRes, setScore,
     const total = up ? run.cfg.cap : step.sec
     const how = c.ladder ? t('1, then 2-1, up to {0}', c.ladder) : howTo({ mode: 'fortime', scheme: c.scheme, rounds: c.rounds })
     const upNext = b => [t('Up next'), emom ? part.blocks[b].label : title(b), c.caps && fmtClock(c.caps[b])].filter(Boolean).join(' · ')
-    const list = (b, head, key) => !plain && <List key={key} lines={block(b)} which={which} unit={unit} title={head} />
+    const list = (b, head, key) => !plain && stages(block(b), c, l => l.move.lead).map((x, k) => <List key={key + '.' + k} lines={x.lines} which={which} unit={unit} title={x.head || head} />)
     const side = <div className="bx-side" key={run.i}>
         {rest && counts && score(i)}
         {timed ? part.blocks.map((x, b) => list(b, [x.label, ...x.notes, b ? '' : how].filter(Boolean).join(' · '), b))

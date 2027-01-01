@@ -18,7 +18,7 @@ import DateField from '../components/DateField.jsx'
 import { Button, NumberField, Row, Section, Segmented, Stepper, TextArea, TextField } from '../components/ui.jsx'
 import { Head } from '../components/wod/parts.jsx'
 import { heightText, isLoaded, missingIn } from '../lib/boxday/detail.ts'
-import { clockText, doseText, partName } from '../components/boxday/BoxResults.jsx'
+import { clockText, doseText, partName, stages } from '../components/boxday/BoxResults.jsx'
 import BoxDayClock, { useBoxRun } from '../components/boxday/BoxDayClock.jsx'
 import { clockFits } from '../lib/boxday/clock.ts'
 import { dropClock } from '../lib/clocks.ts'
@@ -54,16 +54,14 @@ function Line({ l, part, unit, which, edit }) {
     : missed ? t('The time ran out before it. Tap if you did some of it.')
     : [l.near && t('Closest: {0}', exName(l.id)), heightText(opt, which), kg].filter(Boolean).join(' · ')
   const dose = missed ? '' : doseText(mine(l), which)
-  const pick = x => edit({ id: undefined, kg: undefined, ...x })
   return <div className={'bday-line' + (l.off ? ' off' : '')} data-box-line={l.id || 'none'}>
     <button type="button" className="bday-main" aria-expanded={open} onClick={() => setOpen(!open)}>
       {(move.plus || dose) && <span className="bday-n">{move.plus ? '+ ' : ''}{dose}</span>}
       <span className="bday-t">{opt.name}{say && <small className={l.id ? undefined : 'ask'}>{say}</small>}{move.notes.length > 0 && <small>{move.notes.join('. ')}</small>}</span>
       <Icon name="chevronDown" />
     </button>
-    {open && !l.split && move.opts.length > 1 && <div className="bday-opts" role="group" aria-label={t('Which one did you do?')}>
-      {move.split && <button type="button" className={'chip nocap' + (l.split === 0 ? ' on' : '')} aria-pressed={l.split === 0} onClick={() => pick({ split: true, opt: undefined, reps: undefined })}>{t('Half with each')}</button>}
-      {move.opts.map((o, i) => { const on = i === l.at && l.split == null; return <button key={i} type="button" className={'chip nocap' + (on ? ' on' : '')} aria-pressed={on} onClick={() => pick({ opt: i, ...(move.split ? { split: false, reps: undefined } : {}) })}>{o.name}</button> })}
+    {open && l.split == null && move.opts.length > 1 && <div className="bday-opts" role="group" aria-label={t('Which one did you do?')}>
+      {move.opts.map((o, i) => <button key={i} type="button" className={'chip nocap' + (i === l.at ? ' on' : '')} aria-pressed={i === l.at} onClick={() => edit({ opt: i, id: undefined, kg: undefined })}>{o.name}</button>)}
     </div>}
     {(askKg || askReps) && <div className="bday-in">
       {askKg && <label>{strength ? t('{0} per set', unit) : unit}
@@ -73,7 +71,6 @@ function Line({ l, part, unit, which, edit }) {
     </div>}
     {open && <>
       {l.others.length > 0 && <div className="bday-opts">{l.others.map(id => <button key={id} type="button" className="chip nocap" onClick={() => edit({ id, opt: l.at })}>{exName(id)}</button>)}</div>}
-      {l.id && <p className="wod-hint">{t('In your history: {0}', exName(l.id))}</p>}
       <div className="wod-duo">
         <Button icon="magnifier" onClick={pickEx}>{l.id ? t('Change exercise') : t('Pick from the library')}</Button>
         {useful(part.kind) && <Button icon={l.off ? 'check' : 'xmark'} onClick={() => edit({ off: !l.off })}>{l.off ? t('I did it') : t('I did not do it')}</Button>}
@@ -104,7 +101,7 @@ function Scores({ part, lines, res, set, count }) {
 }
 
 /** How a part went: a time, or how far it got. */
-function Ask({ part, lines, res, set }) {
+function Ask({ part, lines, res, set, words }) {
   const c = part.clock
   const timed = c.mode === 'fortime'
   const cut = res.done === false
@@ -121,8 +118,8 @@ function Ask({ part, lines, res, set }) {
       <Num label={t('Seconds')} max={59} value={sec == null ? null : sec % 60} onChange={s => time(sec == null ? null : Math.floor(sec / 60), s)} />
     </div>}
     {(timed ? cut : scored) && <Scores part={part} lines={lines} res={res} set={set} count={timed ? 1 : scoresIn(part)} />}
-    <div className="bday-in"><label>{t('How it went, in your own words')}
-      <TextField value={res.note || ''} maxLength={200} onChange={e => set({ note: e.target.value })} /></label></div>
+    {(words || res.note) && <div className="bday-in"><label>{t('How it went, in your own words')}
+      <TextField value={res.note || ''} maxLength={200} onChange={e => set({ note: e.target.value })} /></label></div>}
   </div>
 }
 
@@ -208,12 +205,15 @@ export default function BoxDay() {
           {part.blocks[b].label && <div className="bday-turn">{part.blocks[b].label}</div>}
           {part.blocks[b].notes.map((n, i) => <span key={i} className="bday-sub">{n}</span>)}
           {part.blocks[b].rest && <div className="bday-line"><span className="bday-sub" style={{ padding: '10px 0 0' }}>{t('Rest')}</span></div>}
-          {block.map(l => <Line key={l.key} l={l} part={part} unit={unit} which={draft.which} edit={editor(l.key)} />)}
+          {stages(block, part.clock, l => l.move.lead).map((x, i) => <div key={i} role={x.head ? 'group' : undefined} aria-label={x.head || undefined}>
+            {x.head && <div className="bday-turn">{x.head}</div>}
+            {x.lines.map(l => <Line key={l.key} l={l} part={part} unit={unit} which={draft.which} edit={editor(l.key)} />)}
+          </div>)}
         </div>)}
         {part.notes.map((n, i) => <p key={'n' + i} className="wod-hint" style={{ paddingTop: 8 }}>{n}</p>)}
         {part.mixed && <div className="bday-ask"><p className="wod-note" style={{ margin: 0 }}><Icon name="warning" /><span>{t('This mixes lines like "21-15-9" with others that do not say how many rounds they are done. I counted those once. If they go in every round, write it in the text, for example "3 rounds".')}</span></p></div>}
         {part.unread.length > 0 && <div className="bday-ask"><p className="wod-note" style={{ margin: 0 }}><Icon name="warning" /><span>{t('I could not read this. It stays in the text: {0}', part.unread.join(' · '))}</span></p></div>}
-        {useful(part.kind) && <Ask part={part} lines={lines} res={draft.res[p] || {}} set={x => setRes(p, x)} />}
+        {useful(part.kind) && <Ask part={part} lines={lines} res={draft.res[p] || {}} set={x => setRes(p, x)} words={!day.parts.slice(p + 1).some(x => useful(x.kind))} />}
       </Section>
     })}
     <Section title={t('When')} footer={t('Your sets, reps, metres, calories and weights go to your history. What nobody counted stays in the text, which is always kept.')}>

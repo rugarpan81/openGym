@@ -114,6 +114,8 @@ resultado. Todo con reglas y sin conexión.
   «Se acabó el tiempo».
 - **Una línea por ejercicio** (`Line` en `BoxDay.jsx`): dice lo que se va a guardar. Opciones, cifras y cambio de ejercicio salen al
   tocarla; a la vista solo queda la casilla de lo que nadie más sabe (un "max", los kilos de fuerza).
+- **Cash In, rondas y Cash Out** (`Move.lead`, `stages` en `BoxResults.jsx`): van en bloques con su nombre en la nota, el reloj y el
+  historial. Un entreno guardado antes no tiene `lead` y sale seguido.
 - **En pareja** (`Move.half`, `Line.both`; `boxday.pairs.test.ts`): en las repeticiones "1:1" y en el Cash In/Out de un WOD en
   pareja se guarda la mitad, a la vista y para corregir. Lo sincronizado va entero y, con un peso para
   la barra y otro para la mancuerna, mitad con cada una (`Move.split`, `Line.split`). El Cash Out (`Move.last`) va tras la última
