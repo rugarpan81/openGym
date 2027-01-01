@@ -20,6 +20,7 @@ import Media, { Thumb } from './Media.jsx'
 import Icon from './Icon.jsx'
 import { Button, Row, Switch } from './ui.jsx'
 import { BoxRunning, BoxAsk } from './wod/BoxClock.jsx'
+import { shortName } from '../lib/wod/short.ts'
 import ClockFace from './wod/ClockFace.jsx'
 import { boxFits, boxOn, isBox } from '../lib/box.js'
 import { saveWod, wodOf } from '../lib/wod/cycle.ts'
@@ -86,7 +87,7 @@ function Ready({ S, close }) {
     {last && <p className="cp-ready-s">{t('Last time: {0}', resultLine(last))}</p>}
     <ol className="cp-stations">{stations.map((st, m) => <li key={m} className="cp-st">
       <Thumb ex={EXIDX[st.id] || { id: st.id, n: st.id }} />
-      <span className="cp-st-m"><span className="cp-st-n">{nameOf(st.id)}</span>
+      <span className="cp-st-m"><span className="cp-st-n">{shortName(nameOf(st.id))}</span>
         <span className="cp-st-s">{st.mode === 'time' && ['intervals', 'emom'].includes(g.cfg.mode) ? '' : g.cfg.scheme && st.mode === 'reps' ? [g.cfg.scheme.join('-'), st.w > 0 ? `${fmtNum(viewRow(S, st.id, { w: st.w }).w)} ${exUnitOf(S, st.id)}` : ''].filter(Boolean).join(' · ') : targetLine(S, st)}</span></span>
     </li>)}</ol>
     {/* How to use the clock (lib/box.js): asked where it matters, kept for the next ones. */}
@@ -197,7 +198,7 @@ function Running({ S, run, close }) {
       {/* A per-side hold (#1394): which side this step is, on the work and on what comes next. */}
       {focusSt?.side && <span className="cp-kicker">{focusSt.side === 'L' ? t('Left') : t('Right')}</span>}
       {ex && <div className="cp-media"><Media ex={ex} compact /></div>}
-      <h2 className="cp-name">{nameOf(focusSt?.id)}</h2>
+      <h2 className="cp-name">{shortName(nameOf(focusSt?.id))}</h2>
       {repsStation ? <div className="cp-reps">
         <button type="button" className="cp-round-btn" aria-label={t('Fewer reps')} onClick={() => c.adjust(step.m, { reps: (st.reps || 0) - 1 })}><Icon name="minus" /></button>
         <span className="cp-target">{targetLine(S, base, st)}</span>
@@ -205,7 +206,7 @@ function Running({ S, run, close }) {
       </div> : <span className="cp-target">{focus.k === 'work' && focus.sec != null && focusSt?.mode !== 'reps' ? fmtClock(focus.sec) : targetLine(S, run.stations[focus.m], focusSt)}</span>}
       {emomDone && <span className="cp-cap">{t('Nice. The rest of the minute is yours.')}</span>}
     </section>
-    {after && <div className="cp-after"><span className="cp-kicker">{t('Then')}</span><span>{nameOf(run.stations[after.m]?.id)}</span></div>}
+    {after && <div className="cp-after"><span className="cp-kicker">{t('Then')}</span><span>{shortName(nameOf(run.stations[after.m]?.id))}</span></div>}
   </div>
   return <ClockFace phase={phase} close={close} frac={frac} paused={run.paused != null} word={word} time={clock} side={side} three c={c}
     title={roundLabel(run.cfg, step.k === 'work' ? step : focus.k === 'work' ? focus : step, run.stations.length)}

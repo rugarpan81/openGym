@@ -21,7 +21,7 @@ const say = async answer => {
 it('sends two minutes and says what came of it', async () => {
   const ok = await say(async () => ({ status: 'SUCCESS' }))
   const sent = JSON.parse(ok.api.mock.calls[0][1].json)
-  expect([ok.api.mock.calls[0][0], sent.end - sent.now]).toEqual(['garminClock', 120000])
+  expect([ok.api.mock.calls[0][0], sent.s]).toEqual(['garminClock', [120]])
   expect(ok.text).toContain('Sent. Look at your watch.')
   expect((await say(async () => ({ status: 'NO_WATCH' }))).text).toContain('NO_WATCH')
   expect((await say(async () => null)).text).toContain('NO_LINK')
@@ -33,5 +33,5 @@ it('the phone and the watch app name the same app and the same fields', () => {
   const id = read('garmin-wod/manifest.xml').match(/<iq:application id="([0-9a-f]{32})"/)[1]
   expect(read('android/app/src/ciq/java/ch/duartesantos/opengym/GarminLink.java').includes(`WOD_APP_ID = "${id}"`)).toBe(true)
   const watch = read('garmin-wod/source/App.mc')
-  expect(watch.includes('d["end"]') && watch.includes('d["now"]')).toBe(true)
+  for (const f of ['from', 'title', 's', 'k', 'n', 'names', 'up', 'paused', 'done']) expect(watch.includes(`["${f}"]`), f).toBe(true)
 })

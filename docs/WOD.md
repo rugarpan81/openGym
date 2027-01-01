@@ -240,9 +240,14 @@ avances del teléfono dentro de un bloque, y en un AMRAP ninguno sabía que hab�
 en AMRAP y For Time nadie dice qué ejercicio toca, así que el reloj no avanza hasta el final. La cuenta
 atrás y las rondas no tienen pantalla en el reloj.
 
-Para eso está en prueba una app propia, `frontend/garmin-wod/`, que convive con la oficial. De momento solo
-recibe una cuenta atrás de dos minutos desde Ajustes → Garmin (`GarminLink.clock`), para medir si llega y
-cuánto tarda. Está hecha para el Forerunner 935. Se compila como la oficial (`docs/GARMIN.md`):
+Para eso está en prueba una app propia, `frontend/garmin-wod/`, que convive con la oficial. Al iniciar un reloj
+(WOD pegado, relojes sueltos o un bloque del ciclo) el móvil le manda una vez todos los tramos (`lib/wod/wrist.ts`,
+`tellWrist` en `store/useCircuit.js`) y el reloj sigue solo; solo vuelve a hablarle en una pausa, un salto o el final.
+No manda nada con «Enviar entrenos al reloj» apagado, ni de un circuito que espera un toque (no tiene tiempos).
+Los nombres van abreviados (`lib/wod/short.ts`: DB, KB, BMU, T2B…), como en el reloj del móvil y la página del WOD pegado.
+La app tiene que estar abierta en el Garmin. Móvil y reloj deben ser de la misma versión. Está hecha para el
+Forerunner 935. Se compila como la oficial (`docs/GARMIN.md`); con el `.jar` en vez de `monkeyc`, hace falta
+`-Dfile.encoding=UTF-8` o los acentos salen como interrogantes:
 
 ```bash
 cd frontend/garmin-wod

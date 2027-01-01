@@ -9,8 +9,8 @@ export default function GarminClockTest({ api, wait = WAIT }) {
   const [said, setSaid] = useState('')
   const go = async () => {
     setSaid(t('Sending…'))
-    const now = Date.now()
-    const answer = await Promise.race([api('garminClock', { json: JSON.stringify({ now, end: now + 120000 }) }), new Promise(r => setTimeout(() => r({ status: 'NO_ANSWER' }), wait))])
+    const clock = { from: Date.now(), title: 'openGym WOD', s: [120], k: [1], n: [0], names: [''] }
+    const answer = await Promise.race([api('garminClock', { json: JSON.stringify(clock) }), new Promise(r => setTimeout(() => r({ status: 'NO_ANSWER' }), wait))])
     setSaid(answer?.status === 'SUCCESS' ? t('Sent. Look at your watch.') : t('It did not get there: {0}', answer?.status || 'NO_LINK'))
   }
   return <Section title={t('WOD clock on the watch (trial)')} footer={said || t('With the openGym WOD app open on your Garmin, this starts a two-minute countdown on it.')}>

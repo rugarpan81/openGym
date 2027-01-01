@@ -19,6 +19,7 @@ import { Button, NumberField, Row, Section, Segmented, Stepper, TextArea, TextFi
 import { Head } from '../components/wod/parts.jsx'
 import { heightText, isLoaded, missingIn } from '../lib/boxday/detail.ts'
 import { clockText, doseText, partName, stages } from '../components/boxday/BoxResults.jsx'
+import { shortName } from '../lib/wod/short.ts'
 import BoxDayClock, { useBoxRun } from '../components/boxday/BoxDayClock.jsx'
 import { clockFits } from '../lib/boxday/clock.ts'
 import { dropClock } from '../lib/clocks.ts'
@@ -57,11 +58,11 @@ function Line({ l, part, unit, which, edit }) {
   return <div className={'bday-line' + (l.off ? ' off' : '')} data-box-line={l.id || 'none'}>
     <button type="button" className="bday-main" aria-expanded={open} onClick={() => setOpen(!open)}>
       {(move.plus || dose) && <span className="bday-n">{move.plus ? '+ ' : ''}{dose}</span>}
-      <span className="bday-t">{opt.name}{say && <small className={l.id ? undefined : 'ask'}>{say}</small>}{move.notes.length > 0 && <small>{move.notes.join('. ')}</small>}</span>
+      <span className="bday-t">{shortName(opt.name)}{say && <small className={l.id ? undefined : 'ask'}>{say}</small>}{move.notes.length > 0 && <small>{move.notes.join('. ')}</small>}</span>
       <Icon name="chevronDown" />
     </button>
     {open && l.split == null && move.opts.length > 1 && <div className="bday-opts" role="group" aria-label={t('Which one did you do?')}>
-      {move.opts.map((o, i) => <button key={i} type="button" className={'chip nocap' + (i === l.at ? ' on' : '')} aria-pressed={i === l.at} onClick={() => edit({ opt: i, id: undefined, kg: undefined })}>{o.name}</button>)}
+      {move.opts.map((o, i) => <button key={i} type="button" className={'chip nocap' + (i === l.at ? ' on' : '')} aria-pressed={i === l.at} onClick={() => edit({ opt: i, id: undefined, kg: undefined })}>{shortName(o.name)}</button>)}
     </div>}
     {(askKg || askReps) && <div className="bday-in">
       {askKg && <label>{strength ? t('{0} per set', unit) : unit}

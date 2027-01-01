@@ -1,0 +1,35 @@
+// @vitest-environment happy-dom
+import { beforeEach, expect, it, vi } from 'vitest'
+const garminCall = vi.hoisted(() => vi.fn())
+const phone = vi.hoisted(() => ({ on: false }))
+vi.mock('../lib/mobile.js', async real => ({ ...(await real()), get MOBILE() { return phone.on } }))
+vi.mock('../lib/watch-sync.ts', async real => ({ ...(await real()), garminCall }))
+const { tellWrist } = await import('./useCircuit.js')
+const { pauseRun, resumeRun, startRun, stopRun, tickRun } = await import('../lib/circuit.js')
+const { writeWatchPrefs } = await import('../lib/watch-settings.js')
+
+const sent = () => garminCall.mock.calls.map(c => JSON.parse(c[1].json))
+beforeEach(() => { phone.on = true; vi.useFakeTimers(); garminCall.mockReset(); garminCall.mockResolvedValue({ status: 'SUCCESS' }) })
+
+it('tells the Garmin of a start, a pause and a stop, and not of each step', () => {
+  const run = startRun({ wid: null, sg: null, unit: [], cfg: { mode: 'emom', every: 60, count: 3 }, stations: [{ id: 'a' }] }, 0)
+  tellWrist(null)
+  tellWrist(stopRun(run, 10).run)
+  expect(sent()).toEqual([])
+  const held = pauseRun(run, 90000)
+  for (const r of [run, tickRun(run, 20000).run, tickRun(run, 80000).run, held, resumeRun(held, 95000), stopRun(run, 96000).run]) tellWrist(r)
+  expect(sent().map(m => (m.off ? 'off' : [m.from, m.paused]))).toEqual([[0, undefined], [0, 90000], [5000, undefined], 'off'])
+  writeWatchPrefs({ enabled: false })
+  tellWrist(run)
+  writeWatchPrefs({ enabled: true })
+  expect(garminCall).toHaveBeenCalledTimes(4)
+})
+it('sends again once what was lost on the way, and not with no watch there', async () => {
+  const run = at => startRun({ wid: null, sg: null, unit: [], cfg: { mode: 'emom', every: 60, count: 3 }, stations: [{ id: 'a' }] }, at)
+  garminCall.mockResolvedValue({ status: 'FAILURE_DURING_TRANSFER' })
+  tellWrist(run(1000)); await vi.advanceTimersByTimeAsync(20000)
+  expect(garminCall).toHaveBeenCalledTimes(2)
+  garminCall.mockResolvedValue({ status: 'NO_WATCH' })
+  tellWrist(run(2000)); await vi.advanceTimersByTimeAsync(20000)
+  expect(garminCall).toHaveBeenCalledTimes(3)
+})

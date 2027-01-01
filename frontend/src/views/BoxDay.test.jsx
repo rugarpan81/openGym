@@ -28,7 +28,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); localStorage.clear()
 
 it('says in a line what will be filed, and opens the choices on a tap', () => {
   open('WOD: 3 rounds for time\nCash in: 1000 m Row - Ski (X2 Bikeerg)\nThen\n21 Synchro Wall Ball (1:1)\n10 Synchro Clean and Jerk - Barra/DB\n(50/35) (22,5/15)\n12 Synchro Burpees')
-  expect(say()).toEqual(['500 m Row', '11 Synchro Wall Ball', '5 Synchro Clean and Jerk Barra', '5 Synchro Clean and Jerk DB', '12 Synchro Burpees'])
+  expect(say()).toEqual(['500 m Row', '11 Synchro WB', '5 Synchro C&J Barra', '5 Synchro C&J DB', '12 Synchro Burpees'])
   expect(fields()).toEqual([0, 0, 0, 0, 0])
   expect(host.querySelector('.bday-opts')).toBe(null)
   tap(0)

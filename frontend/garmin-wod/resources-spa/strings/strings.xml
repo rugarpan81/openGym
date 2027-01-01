@@ -1,7 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <strings>
     <string id="app_name">openGym WOD</string>
     <string id="waiting">Inicia el reloj\nen el móvil</string>
-    <string id="left">Quedan</string>
+    <string id="ready">Prepárate</string>
+    <string id="rest">Descanso</string>
+    <string id="paused">En pausa</string>
+    <string id="next">Después</string>
+    <string id="left">Quedan $1$</string>
     <string id="over">¡Tiempo!</string>
-    <string id="late">Llegó en $1$ s</string>
+    <string id="done">¡Terminado!</string>
 </strings>

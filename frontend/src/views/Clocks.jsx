@@ -29,7 +29,7 @@ export default function Clocks() {
   const [st, setSt] = useState(loadClocks)
   useEffect(() => { keepClocks(st) }, [st])
   const parts = KINDS.map(k => partOf(k, st.cfg))
-  const clock = useBoxRun(st, setSt, parts)
+  const clock = useBoxRun(st, setSt, parts, KINDS.map(nameOf))
   const on = clock.kept, p = on ? on.p : KINDS.indexOf(st.kind), kind = KINDS[p], part = parts[p]
   const values = settingsOf(kind, st.cfg), total = lengthOf(part)
   const set = (id, v) => setSt(d => ({ ...d, cfg: { ...d.cfg, [kind]: { ...values, [id]: v } } }))

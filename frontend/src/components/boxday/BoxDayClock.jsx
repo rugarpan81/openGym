@@ -16,7 +16,8 @@ import { disarmRestAlert } from '../../lib/rest-alert.js'
 import { useWakeLock } from '../../lib/wakelock.js'
 import { setOverlayBack } from '../../lib/back.js'
 import { useStore } from '../../store/useStore.js'
-import { bookLock, countDown, feedback } from '../../store/useCircuit.js'
+import { bookLock, countDown, feedback, tellWrist } from '../../store/useCircuit.js'
+import { shortName } from '../../lib/wod/short.ts'
 import { useNow } from '../CircuitPlayer.jsx'
 import ClockFace from '../wod/ClockFace.jsx'
 import { Thumb } from '../Media.jsx'
@@ -35,8 +36,9 @@ const same = id => id
 // With no time that runs out there is nothing for a sleeping phone to ring.
 const book = run => (hasEnd(run) || runStep(run)?.k === 'prep' ? bookLock(run, words, same) : disarmRestAlert())
 
-/** The clock kept with the note: `draft.run`, of one of `parts`. It counts while the page is open; asleep, the phone rings. */
-export function useBoxRun(draft, setDraft, parts) {
+/** The clock kept with the note: `draft.run`, of one of `parts`. It counts while the page is open; asleep, the phone rings.
+ *  `names`: what each of `parts` is called, when it is not by its kind. */
+export function useBoxRun(draft, setDraft, parts, names = []) {
   const live = useRef(draft.run)
   live.current = draft.run
   const [open, setOpen] = useState(!!draft.run)
@@ -57,7 +59,11 @@ export function useBoxRun(draft, setDraft, parts) {
     const id = setInterval(() => beat.current(), 200)
     return () => clearInterval(id)
   }, [running])
-  const clear = () => { if (live.current) { disarmRestAlert(); put(0, null) } setOpen(false) }
+  const kept = draft.run, mode = parts[kept?.p]?.clock.mode, name = names[kept?.p]
+  useEffect(() => {
+    if (kept) tellWrist(kept.run, name || { amrap: 'AMRAP', every: 'EMOM', onoff: t('Work') }[mode] || t('For time'), same, hasEnd(kept.run))
+  }, [kept, mode, name])
+  const clear = () => { if (live.current) { if (!live.current.run.ended) tellWrist(null); disarmRestAlert(); put(0, null) } setOpen(false) }
   return {
     kept: draft.run, open, running, setOpen, clear,
     start(p, part) { unlock(!!useStore.getState().S?.sound); const run = startBoxRun(part); put(p, run); setOpen(true); book(run) },
@@ -77,7 +83,7 @@ const List = ({ lines, which, unit, title }) => <section className="bx-list" ari
   <ol className="cp-stations">{lines.filter(l => !l.off).map(l => {
     const dose = [doseText(l.opt, which), l.kg.length ? l.kg.map(n => fmtNum(n)).join('-') + ' ' + unit : ''].filter(Boolean).join(' · ')
     return <li key={l.key} className="cp-st">{l.id && <Thumb ex={EXIDX[l.id] || { id: l.id, n: l.id }} />}
-      <span className="cp-st-m"><span className="cp-st-n">{l.opt.name}</span>{dose && <span className="bx-dose">{dose}</span>}</span></li>
+      <span className="cp-st-m"><span className="cp-st-n">{shortName(l.opt.name)}</span>{dose && <span className="bx-dose">{dose}</span>}</span></li>
   })}</ol>
 </section>
 

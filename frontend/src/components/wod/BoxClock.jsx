@@ -10,6 +10,7 @@ import { boxAsk, ranOut, repsMax, roundsMax, spread } from '../../lib/box.js'
 import { circuitLine, fmtClock, modeName } from '../../lib/circuit-copy.js'
 import { EXIDX } from '../../lib/exercises.ts'
 import { nameOf, targetLine, useNow } from '../CircuitPlayer.jsx'
+import { shortName } from '../../lib/wod/short.ts'
 import ClockFace from './ClockFace.jsx'
 import { Thumb } from '../Media.jsx'
 import Icon from '../Icon.jsx'
@@ -28,7 +29,7 @@ function List({ S, run }) {
       // With a scheme the reps are in the line above, for every movement counted in reps.
       const dose = s.mode === 'reps' ? [run.cfg.scheme ? '' : tn('{0} rep', '{0} reps', s.reps), load].filter(Boolean).join(' · ') : [targetLine(S, s), sideOf(s)].filter(Boolean).join(' · ')
       return <li key={m} className="cp-st"><Thumb ex={EXIDX[s.id] || { id: s.id, n: s.id }} />
-        <span className="cp-st-m"><span className="cp-st-n">{nameOf(s.id)}</span>{dose && <span className="bx-dose">{dose}</span>}</span></li>
+        <span className="cp-st-m"><span className="cp-st-n">{shortName(nameOf(s.id))}</span>{dose && <span className="bx-dose">{dose}</span>}</span></li>
     })}</ol>
   </section>
 }
@@ -89,7 +90,7 @@ function Score({ run }) {
     {max > 0 && <div className="bx-reach"><p className="bx-how">{t('Or tap the last movement you finished')}</p>
       <ol className="cp-stations">{reach.map(x => <li key={x.m}>
         <button type="button" className="cp-st" disabled={!x.of || upTo(x.m) > max} aria-pressed={x.full} onClick={() => setReps(upTo(x.m) === extra ? 0 : upTo(x.m))}>
-          <span className="cp-st-n">{nameOf(run.stations[x.m].id)}</span>
+          <span className="cp-st-n">{shortName(nameOf(run.stations[x.m].id))}</span>
           <span className={'cp-num bx-got' + (x.full ? ' on' : '')}>{x.of ? t('{0} of {1}', x.reps, x.of) : ''}{x.full && <Icon name="check" />}</span>
         </button></li>)}</ol></div>}
     <Button variant="primary" onClick={() => useCircuit.getState().answer({ rounds, reps: extra })}>{t('Save')}</Button>
@@ -110,7 +111,7 @@ function Missed({ run }) {
     <h2 className="cp-ready-h">{t('Which ones did you miss?')}</h2>
     <p className="cp-ready-s">{t('Tap the ones you did not complete.')}</p>
     <div className="bx-miss">{ranOut(run).map(x => <button key={x.i} type="button" className={list.includes(x.i) ? 'on' : ''} aria-pressed={list.includes(x.i)} onClick={() => flip(x.i)}>
-      <b className="cp-num">{x.i}</b><span>{nameOf(run.stations[x.m]?.id)}</span></button>)}</div>
+      <b className="cp-num">{x.i}</b><span>{shortName(nameOf(run.stations[x.m]?.id))}</span></button>)}</div>
     <Button variant="primary" onClick={() => c.answer({ missed: list })}>{t('Save')}</Button>
   </div>
 }
