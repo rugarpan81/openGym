@@ -305,6 +305,12 @@ public class WatchBridgePlugin extends Plugin {
         call.resolve(new JSObject().put("ok", true));
     }
 
+    /** openGym WOD's clock to its own watch app (GarminLink.clock). */
+    @PluginMethod
+    public void garminClock(PluginCall call) {
+        GarminLink.get(getContext()).clock(call.getString("json"), status -> call.resolve(new JSObject().put("status", status)));
+    }
+
     @PluginMethod
     public void garminStore(PluginCall call) { call.resolve(new JSObject().put("ok", GarminLink.get(getContext()).openStore())); }
 

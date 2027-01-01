@@ -1,0 +1,7 @@
+<strings>
+    <string id="app_name">openGym WOD</string>
+    <string id="waiting">Start the clock\non your phone</string>
+    <string id="left">Left</string>
+    <string id="over">Time!</string>
+    <string id="late">Arrived in $1$ s</string>
+</strings>

@@ -592,4 +592,10 @@ export default {
   'I go to a box': 'Voy a un box',
   'Paste the WOD of each day and, if you like, train on your own on the others.': 'Pega el WOD de cada día y, si quieres, entrena por tu cuenta los demás.',
   'Tick the days you go. On those, Home offers to paste the WOD. On the others you choose: weights, WOD, something else or rest.': 'Marca los días que vas. Esos días, Inicio te ofrece pegar el WOD. Los demás eliges: pesas, WOD, otra cosa o descanso.',
+  'WOD clock on the watch (trial)': 'Reloj del WOD en el Garmin (prueba)',
+  'Send a countdown': 'Enviar una cuenta atrás',
+  'Sending…': 'Enviando…',
+  'With the openGym WOD app open on your Garmin, this starts a two-minute countdown on it.': 'Con la app openGym WOD abierta en tu Garmin, esto inicia en él una cuenta atrás de dos minutos.',
+  'Sent. Look at your watch.': 'Enviada. Mira tu reloj.',
+  'It did not get there: {0}': 'No ha llegado: {0}',
 }

@@ -39,14 +39,16 @@ export function shownParts(w: Workout & { box?: BoxRecord }): Shown[] | null {
   if (!parts.length) return entries.length ? null : []
   // They were filed in the order of the board, so an exercise that is in two parts goes in turn.
   let at = 0
+  // Corrected afterwards, it still belongs where its line was.
+  const isOf = (e: Workout['entries'][number], l: BoxLine): boolean => l.id === e.id || (!!l.id && !!(e as { swapFrom?: string[] }).swapFrom?.includes(l.id))
   entries.forEach((e, i) => {
-    const has = (p: Shown): boolean => p.lines.some(l => l.id === e.id) && !p.items.some(k => entries[k]!.id === e.id)
+    const has = (p: Shown): boolean => p.lines.some(l => isOf(e, l)) && !p.items.some(k => entries[k]!.id === e.id)
     const next = parts.findIndex((p, k) => k >= at && has(p))
     const any = next >= 0 ? next : parts.findIndex(has)
     if (any >= 0) at = any
     parts[at]!.items.push(i)
   })
-  for (const p of parts) p.blank = p.lines.filter(l => l.opt.max && !l.off && !p.items.some(i => entries[i]!.id === l.id)).map(l => l.opt.name)
+  for (const p of parts) p.blank = p.lines.filter(l => l.opt.max && !l.off && !p.items.some(i => isOf(entries[i]!, l))).map(l => l.opt.name)
   return parts
 }
 

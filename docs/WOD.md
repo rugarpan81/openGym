@@ -240,6 +240,17 @@ avances del teléfono dentro de un bloque, y en un AMRAP ninguno sabía que hab�
 en AMRAP y For Time nadie dice qué ejercicio toca, así que el reloj no avanza hasta el final. La cuenta
 atrás y las rondas no tienen pantalla en el reloj.
 
+Para eso está en prueba una app propia, `frontend/garmin-wod/`, que convive con la oficial. De momento solo
+recibe una cuenta atrás de dos minutos desde Ajustes → Garmin (`GarminLink.clock`), para medir si llega y
+cuánto tarda. Está hecha para el Forerunner 935. Se compila como la oficial (`docs/GARMIN.md`):
+
+```bash
+cd frontend/garmin-wod
+"$SDK/bin/monkeyc" -f monkey.jungle -d fr935 -y developer_key.der -o bin/opengym-wod-fr935.prg -w
+```
+
+El `.prg` se copia por USB en `GARMIN/APPS/`. La clave (`developer_key.der`) no va en el repositorio.
+
 ## Licencia
 
 El código es AGPL-3.0: si repartes la app, el código debe estar disponible. Las animaciones son de

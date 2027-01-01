@@ -4,7 +4,10 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { swapActiveWorkoutExercise } from './sheets.jsx'
-import { EXDB } from './lib/exercises.ts'
+import { EXDB, EXIDX } from './lib/exercises.ts'
+import { buildBoxWorkout, emptyDraft } from './lib/boxday/save.ts'
+import { shownParts } from './lib/boxday/detail.ts'
+import { editCompletedSession, saveWorkoutEdit } from './lib/session-edit.js'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 
@@ -141,6 +144,28 @@ describe('swapping an exercise kept out of progression', () => {
     expect(entries.map(e => e.id)).toEqual([ids[0], ids[2]])
     expect(entries[1]).toMatchObject({ rid: 'rehab', noProg: true })
     expect(entries[1].plan.kind).toBe('off')
+  })
+})
+
+// A WOD noted as the wrong exercise: changing it after saving corrects it, it does not add another.
+describe('another exercise in a saved workout', () => {
+  it('takes the place of the old one, with its sets, and stays in its part of the WOD', () => {
+    const S = clone(DEF)
+    const { workout } = buildBoxWorkout(S, { ...emptyDraft(), text: 'Strength\n3 x 5 Back Squat (60)\n\nWOD For Time\n2 rounds:\n10 DB Hang Clean and Jerk (25/15)\n400 m Run' }, { name: 'WOD', d: '2026-12-14', min: 30 })
+    S.workouts = [workout]
+    editCompletedSession(S, workout.id)
+    useStore.setState({ S, user: null })
+    const before = clone(workout.entries)
+    const at = before.findIndex(e => e.id === '4377')
+    swapActiveWorkoutExercise(at)
+    const picker = useUI.getState().sheets.at(-1)
+    act(() => picker.render(picker.close).props.onPick(EXIDX['wod-one-db-hang-cj']))
+    expect(useUI.getState().sheets).toHaveLength(0)
+    useStore.getState().update(s => { saveWorkoutEdit(s) })
+    const [saved] = useStore.getState().S.workouts
+    expect(saved.entries.map(e => e.id)).toEqual(before.map((e, i) => (i === at ? 'wod-one-db-hang-cj' : e.id)))
+    expect(saved.entries[at]).toMatchObject({ sets: before[at].sets, swapFrom: ['4377'], target: { mode: 'reps' }, noProg: true })
+    expect(shownParts(saved).map(p => p.items)).toEqual(shownParts(workout).map(p => p.items))
   })
 })
 

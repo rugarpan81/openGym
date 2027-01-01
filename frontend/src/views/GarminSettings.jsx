@@ -7,6 +7,7 @@ import { t } from '../lib/i18n.js'
 import { Section, Row, Switch } from '../components/ui.jsx'
 import { readWatchPrefs, writeWatchPrefs, onWatchPrefs } from '../lib/watch-settings.js'
 import { garminCall } from '../lib/watch-sync.ts'
+import GarminClockTest from '../components/wod/GarminClockTest.jsx'
 import { garminView, garminDeviceLine, GARMIN_STORE } from '../lib/garmin-view.js'
 
 const lineOf = key => ({
@@ -63,6 +64,7 @@ export default function GarminSettingsPage ({ api = garminCall }) {
     {view.devices.length > 0 && <Section title={t('Your Garmins')}>
       {view.devices.map(d => <Row key={d.id} icon="watch" iconTint={d.connected ? 'var(--green)' : 'var(--grey)'} title={d.name || 'Garmin'} subtitle={deviceLine(d)} />)}
     </Section>}
+    {view.devices.some(d => d.connected) && <GarminClockTest api={api} />}
     {(view.pick || view.getApp) && <Section>
       {view.pick && <Row icon={status?.picker ? 'plusCircle' : 'repeat'} iconTint="var(--blue)" accessory="chevron"
         title={status?.picker ? t('Choose watches') : t('Look again')} onClick={pick} />}

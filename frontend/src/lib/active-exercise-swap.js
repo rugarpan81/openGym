@@ -1,8 +1,26 @@
 import { supersetUnits, unitOf } from './history.ts'
-import { hasCompletedWork } from './workout-model.ts'
+import { hasCompletedWork, modeForEntry } from './workout-model.ts'
 
 function hasLoggedSet(entry) {
   return Array.isArray(entry?.sets) && entry.sets.some(hasCompletedWork)
+}
+
+/**
+ * In a saved workout being edited, another exercise is a correction: the sets were done, under the
+ * wrong name. They stay, and what belonged to the old exercise goes. False when that is not the case.
+ */
+export const relabelsSaved = (active, index) => active?.editingWorkoutId != null && hasLoggedSet(active.entries?.[index])
+export function relabelSavedExercise(active, index, id) {
+  const { target, plan, planned, carried, n, brand, muscleSnapshot, muscleWeights, mv, ...kept } = active.entries[index]
+  const { id: _id, bodyweight, assisted, subs, subCfg, ...asked } = target || {}
+  const mode = modeForEntry(active.entries[index])
+  active.entries[index] = {
+    ...kept, id,
+    // The rows are what they were (metres, seconds), whatever the new exercise usually counts.
+    target: { ...asked, ...(mode ? { mode } : {}) },
+    swapFrom: [...(Array.isArray(kept.swapFrom) ? kept.swapFrom : []), active.entries[index].id],
+  }
+  active.cur = index
 }
 
 /**

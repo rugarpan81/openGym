@@ -1661,11 +1661,11 @@ function lateRow (w: LiveWorkout, exId: string, setIdx: number, sid: string | nu
 /** Whether a watch is paired and has the app, for Settings → Apple Watch. */
 /**
  * Settings → Garmin (views/GarminSettings.jsx): the native Garmin calls of WatchBridge
- * (garminStatus, garminPick, garminStore; docs/GARMIN.md). No phone app, or a build without them:
+ * (garminStatus, garminPick, garminStore, garminClock; docs/GARMIN.md). No phone app, or a build without them:
  * null.
  */
 export async function garminCall (name: string, args: Record<string, unknown> = {}): Promise<unknown> {
-  if (!['garminStatus', 'garminPick', 'garminStore'].includes(name)) return null
+  if (!['garminStatus', 'garminPick', 'garminStore', 'garminClock'].includes(name)) return null
   const p = await watchPlugin()
   if (!p) return null
   try { return (await (p.WatchBridge[name] as (a: Record<string, unknown>) => Promise<unknown>)(args)) || null } catch { return null }

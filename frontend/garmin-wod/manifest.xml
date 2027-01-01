@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- The clock of openGym WOD on a Garmin (docs/WOD.md). An app of its own, beside openGym's. The id is for good: the
+     phone finds the app by it (GarminLink.WOD_APP_ID). Only the Forerunner 935 for now: one line for each watch. -->
+<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
+    <iq:application id="f59e86dbdb8a414e90754155c4fbe2f8" type="watch-app" name="@Strings.app_name" entry="WodApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.0.0" version="0.1.0">
+        <iq:products>
+            <iq:product id="fr935"/>
+        </iq:products>
+        <iq:permissions>
+            <iq:uses-permission id="Communications"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+            <iq:language>spa</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

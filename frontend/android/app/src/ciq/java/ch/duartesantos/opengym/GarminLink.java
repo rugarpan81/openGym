@@ -49,6 +49,8 @@ import java.util.concurrent.Executors;
 final class GarminLink {
     /** The watch app's id (frontend/garmin/manifest.xml), without dashes as the SDK wants it. */
     static final String APP_ID = "3c533c63754d40189c000ad529e400b9";
+    /** openGym WOD's own clock on the watch (frontend/garmin-wod/manifest.xml), beside openGym's app. */
+    static final String WOD_APP_ID = "f59e86dbdb8a414e90754155c4fbe2f8";
     /** The app's id in the Connect IQ Store (apps.garmin.com/apps/<id>, submitted 2026-11-09; docs/GARMIN.md). */
     static final String STORE_ID = "62e66310-66de-4bdd-8e40-5d2c0d853a08";
 
@@ -388,6 +390,27 @@ final class GarminLink {
             });
         }
         return any;
+    }
+
+    /**
+     * openGym WOD: a clock for its own watch app. `done` hears once how it went: the SDK's word for it, or
+     * NO_WATCH. Not asked first whether the app is there: one copied by USB may not be known to Garmin Connect.
+     */
+    void clock(String json, java.util.function.Consumer<String> done) {
+        Map<String, Object> clock = GarminMessages.toMonkey(json);
+        main.post(() -> {
+            java.util.concurrent.atomic.AtomicBoolean said = new java.util.concurrent.atomic.AtomicBoolean();
+            java.util.function.Consumer<String> once = s -> { if (said.compareAndSet(false, true)) done.accept(s); };
+            boolean any = false;
+            if (clock != null && ciq != null && "ready".equals(state)) for (IQDevice d : new ArrayList<>(devices.values())) {
+                if (!connected(d.getDeviceIdentifier())) continue;
+                any = true;
+                try {
+                    ciq.sendMessage(d, new IQApp(WOD_APP_ID), GarminMessages.stamped(clock, System.currentTimeMillis()), (device, app, status) -> once.accept(status == null ? "UNKNOWN" : status.name()));
+                } catch (Exception e) { once.accept(e.getClass().getSimpleName()); }
+            }
+            if (!any) once.accept("NO_WATCH");
+        });
     }
 
     /** The openGym page in the Connect IQ Store (in Garmin Connect), once it is published there. */
